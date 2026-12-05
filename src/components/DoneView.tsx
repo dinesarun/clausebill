@@ -28,10 +28,17 @@ export default function DoneView({ r, sample = false }: { r: ApproveResult; samp
   const totalMs = log.reduce((m, c) => Math.max(m, c.ms), 0);
   const inv = r.invoice_preview;
   const dueDays = Number(/(\d+)d$/.exec(log.find((c) => c.path === "/v1/subscriptions")?.what ?? "")?.[1] ?? 0) || null;
-  const charges = r.applied.filter((a) => /Subscription item|Metered|One-time/.test(a.how)).map((a) => `${a.name} (${a.detail.split(",")[0]})`);
+  // Business wording: "Platform fee $2,000/month", "Document overage $0.06/document".
+  const nice = (detail: string) =>
+    detail
+      .replace(/, billed in arrears.*$/, "")
+      .replace(/\b([A-Z]{3}) ([\d,.]+)/g, (_, c: string, n: string) => (c === "USD" ? `$${n}` : `${c} ${n}`))
+      .replace(/ per /g, "/");
+  const niceDate = (iso: string) => new Date(iso + "T00:00:00Z").toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
+  const charges = r.applied.filter((a) => /Subscription item|Metered|One-time/.test(a.how)).map((a) => `${a.name} ${nice(a.detail)}`);
   const coupon = r.applied.find((a) => a.how === "Coupon");
   const rises = r.applied.filter((a) => /Schedule phase|step-up/i.test(a.how));
-  const notes = r.applied.filter((a) => /metadata/i.test(a.how) && !/step-up/i.test(a.how)).map((a) => a.name);
+  const notes = r.applied.filter((a) => /metadata/i.test(a.how) && !/step-up|due days/i.test(a.how)).map((a) => a.name);
   const counts = r.objects.reduce<Record<string, number>>((a, o) => ((a[o.kind] = (a[o.kind] ?? 0) + 1), a), {});
   return (
     <main className="mx-auto w-full max-w-[1440px] flex-1 px-4 py-8 sm:px-6">
@@ -174,8 +181,8 @@ export default function DoneView({ r, sample = false }: { r: ApproveResult; samp
         >
           <BizItem state="done" label="Customer created" value={r.customer.name.replace(/^DKP-/, "")} href={r.customer.url} />
           {charges.length > 0 && <BizItem state="done" label="Charges set up" value={charges.join(" · ")} />}
-          {coupon && <BizItem state="done" label="Discount applied" value={coupon.detail} clause={coupon.clause_ref} />}
-          {rises.map((a, k) => <BizItem key={k} state="done" label="Price rise scheduled" value={a.detail.replace(/ \(schedule .*\)$/, "")} clause={a.clause_ref} />)}
+          {coupon && <BizItem state="done" label="Discount applied" value={coupon.detail.replace(/ on clause ([\w.]+)$/, " on the §$1 fee")} clause={coupon.clause_ref} />}
+          {rises.map((a, k) => <BizItem key={k} state="done" label="Price rise scheduled" value={nice(a.detail.replace(/ \(schedule .*\)$/, "")).replace(/ replaces the base fee from (\d{4}-\d{2}-\d{2})/, (_, d: string) => ` from ${niceDate(d)}`)} clause={a.clause_ref} />)}
           {notes.length > 0 && <BizItem state="info" label="Kept as notes for your team" value={notes.join(" · ")} />}
           <BizItem state="done" label="Subscription live" value={`Invoices emailed${dueDays ? `, due in ${dueDays} days` : ""}`} href={r.subscription.url} />
           <BizItem state={r.meter_event.ok ? "done" : "warn"} label="ClauseBill fee" value={r.meter_event.ok ? "You were charged $29 for this contract" : "Activation fee not recorded yet"} />
