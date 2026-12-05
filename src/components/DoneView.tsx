@@ -64,8 +64,8 @@ export default function DoneView({ r, sample = false }: { r: ApproveResult; samp
                   {l.clause_ref ? (
                     <details className="group mt-1">
                       <summary className="cursor-pointer text-xs font-medium text-indigo-600 select-none">
-                        Clause {l.clause_ref} <span className="group-open:hidden">▸ show</span>
-                        <span className="hidden group-open:inline">▾ hide</span>
+                        Clause {l.clause_ref} <span className="text-zinc-400 group-open:hidden">· show quote</span>
+                        <span className="hidden text-zinc-400 group-open:inline">· hide</span>
                       </summary>
                       <blockquote className="mt-2 border-l-4 border-indigo-300 bg-indigo-50/50 py-2 pr-2 pl-3 font-serif text-sm leading-relaxed text-zinc-800">
                         “{l.quote}”
