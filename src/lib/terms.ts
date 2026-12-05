@@ -84,7 +84,8 @@ export function reviewIssues(terms: Term[]): ReviewIssue[] {
   // 1. Percentages can't be a per-unit Stripe price.
   for (const { t, i } of priced) {
     if (isPercentUnit(t.unit) || /\bpercent\b|%/i.test(t.name)) {
-      issues.push({ index: i, message: `Percentage fee — Stripe prices are per unit, so ${t.amount} would be billed as ${(t.currency || "").toUpperCase()} ${t.amount}, not ${t.amount}%. Remove it or enter a per-unit amount.` });
+      const asMoney = t.currency ? `${t.currency.toUpperCase()} ${t.amount} per unit` : `${t.amount} currency units`;
+      issues.push({ index: i, message: `Percentage fee (${t.amount}%) — Stripe prices are per unit, so this would bill ${asMoney}, not a percentage. Remove it, or replace it with a per-unit amount.` });
     }
   }
 
