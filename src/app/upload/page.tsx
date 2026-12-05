@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { getActiveCustomerId } from "@/lib/session";
+import UploadDropzone from "@/components/UploadDropzone";
 
-// Placeholder until step 3 (upload + extract). Shows session state so login can be verified.
 export default async function Upload() {
   const customerId = await getActiveCustomerId();
   return (
@@ -9,14 +9,21 @@ export default async function Upload() {
       {customerId ? (
         <>
           <p className="text-sm font-semibold text-emerald-600">✓ Account active (confirmed by Stripe webhook)</p>
-          <h1 className="mt-4 text-2xl font-bold text-zinc-900">Upload a contract</h1>
-          <p className="mt-4 text-zinc-600">Contract upload is coming next.</p>
+          <h1 className="mt-4 mb-2 text-3xl font-bold text-zinc-900">Upload a contract</h1>
+          <p className="mb-8 max-w-xl text-zinc-600">
+            AI proposes the billing terms. You review each one beside the sentence it came from. Nothing is
+            billed until you approve.
+          </p>
+          <UploadDropzone />
         </>
       ) : (
         <>
           <h1 className="text-2xl font-bold text-zinc-900">Sign up to upload a contract</h1>
           <p className="mt-4 text-zinc-600">You need an active ClauseBill account first.</p>
-          <Link href="/" className="mt-8 text-indigo-600 underline">Go to sign up</Link>
+          <div className="mt-8 flex gap-6">
+            <Link href="/" className="text-indigo-600 underline">Go to sign up</Link>
+            <Link href="/done/sample" className="text-indigo-600 underline">View sample result</Link>
+          </div>
         </>
       )}
     </main>
