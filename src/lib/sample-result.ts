@@ -1,47 +1,47 @@
 import type { ApproveResult } from "./approve-types";
 // Snapshot of a real production run of Contract 1 (Brightstack) in the Stripe test sandbox. Simulated data.
 export const SAMPLE_RESULT: ApproveResult | null = {
-  "contract_id": "3396d848-8d67-4d27-b7de-1f47869f819d",
+  "contract_id": "00b7d64b-db29-4f69-ad6a-f5980b960133",
   "filename": "Contract 1 - Brightstack Order Form.pdf",
   "simulated": true,
   "customer": {
-    "id": "cus_VkhosEdBE0dzvD",
+    "id": "cus_VkiuTQAVu4hKZO",
     "name": "DKP-Acme Logistics Ltd.",
-    "email": "dkp-acme-logistics-ltd-3396d848@example.com",
-    "url": "https://dashboard.stripe.com/acct_1TvmxsSk4Sgd5eKO/test/customers/cus_VkhosEdBE0dzvD"
+    "email": "dkp-acme-logistics-ltd-00b7d64b@example.com",
+    "url": "https://dashboard.stripe.com/acct_1TvmxsSk4Sgd5eKO/test/customers/cus_VkiuTQAVu4hKZO"
   },
   "subscription": {
-    "id": "sub_1UjCPMSk4Sgd5eKOEvvFmSqo",
-    "url": "https://dashboard.stripe.com/acct_1TvmxsSk4Sgd5eKO/test/subscriptions/sub_1UjCPMSk4Sgd5eKOEvvFmSqo",
+    "id": "sub_1UjDT6Sk4Sgd5eKOK3lLXjmc",
+    "url": "https://dashboard.stripe.com/acct_1TvmxsSk4Sgd5eKO/test/subscriptions/sub_1UjDT6Sk4Sgd5eKOK3lLXjmc",
     "status": "active"
   },
   "objects": [
     {
       "kind": "customer",
-      "id": "cus_VkhosEdBE0dzvD",
+      "id": "cus_VkiuTQAVu4hKZO",
       "label": "DKP-Acme Logistics Ltd.",
-      "url": "https://dashboard.stripe.com/acct_1TvmxsSk4Sgd5eKO/test/customers/cus_VkhosEdBE0dzvD"
+      "url": "https://dashboard.stripe.com/acct_1TvmxsSk4Sgd5eKO/test/customers/cus_VkiuTQAVu4hKZO"
     },
     {
       "kind": "product",
-      "id": "prod_Vkho01ehoyyR0r",
+      "id": "prod_VkiuEGCkULh5yk",
       "label": "DKP-Platform fee — Acme Logistics Ltd.",
       "clause_ref": "4.1",
-      "url": "https://dashboard.stripe.com/acct_1TvmxsSk4Sgd5eKO/test/products/prod_Vkho01ehoyyR0r"
+      "url": "https://dashboard.stripe.com/acct_1TvmxsSk4Sgd5eKO/test/products/prod_VkiuEGCkULh5yk"
     },
     {
       "kind": "price",
-      "id": "price_1UjCPHSk4Sgd5eKO3gZF569r",
+      "id": "price_1UjDT3Sk4Sgd5eKOBvtXQvTi",
       "label": "DKP Platform fee",
       "clause_ref": "4.1",
-      "url": "https://dashboard.stripe.com/acct_1TvmxsSk4Sgd5eKO/test/prices/price_1UjCPHSk4Sgd5eKO3gZF569r"
+      "url": "https://dashboard.stripe.com/acct_1TvmxsSk4Sgd5eKO/test/prices/price_1UjDT3Sk4Sgd5eKOBvtXQvTi"
     },
     {
       "kind": "product",
-      "id": "prod_Vkhog6RJbagSfn",
+      "id": "prod_VkiuYeUoVw73NE",
       "label": "DKP-Document overage — Acme Logistics Ltd.",
       "clause_ref": "4.2",
-      "url": "https://dashboard.stripe.com/acct_1TvmxsSk4Sgd5eKO/test/products/prod_Vkhog6RJbagSfn"
+      "url": "https://dashboard.stripe.com/acct_1TvmxsSk4Sgd5eKO/test/products/prod_VkiuYeUoVw73NE"
     },
     {
       "kind": "meter",
@@ -52,37 +52,43 @@ export const SAMPLE_RESULT: ApproveResult | null = {
     },
     {
       "kind": "price",
-      "id": "price_1UjCPJSk4Sgd5eKOWDtBaR0W",
+      "id": "price_1UjDT4Sk4Sgd5eKOBGo3ZYRH",
       "label": "DKP Document overage per document",
       "clause_ref": "4.2",
-      "url": "https://dashboard.stripe.com/acct_1TvmxsSk4Sgd5eKO/test/prices/price_1UjCPJSk4Sgd5eKOWDtBaR0W"
+      "url": "https://dashboard.stripe.com/acct_1TvmxsSk4Sgd5eKO/test/prices/price_1UjDT4Sk4Sgd5eKOBGo3ZYRH"
     },
     {
       "kind": "product",
-      "id": "prod_VkhovEeogrjzks",
+      "id": "prod_VkiuNVtGz58heZ",
       "label": "DKP-Platform fee step-up — Acme Logistics Ltd.",
       "clause_ref": "4.4",
-      "url": "https://dashboard.stripe.com/acct_1TvmxsSk4Sgd5eKO/test/products/prod_VkhovEeogrjzks"
+      "url": "https://dashboard.stripe.com/acct_1TvmxsSk4Sgd5eKO/test/products/prod_VkiuNVtGz58heZ"
     },
     {
       "kind": "price",
-      "id": "price_1UjCPLSk4Sgd5eKODMbGeHwq",
+      "id": "price_1UjDT5Sk4Sgd5eKO6VnLxMHe",
       "label": "DKP Platform fee step-up",
       "clause_ref": "4.4",
-      "url": "https://dashboard.stripe.com/acct_1TvmxsSk4Sgd5eKO/test/prices/price_1UjCPLSk4Sgd5eKODMbGeHwq"
+      "url": "https://dashboard.stripe.com/acct_1TvmxsSk4Sgd5eKO/test/prices/price_1UjDT5Sk4Sgd5eKO6VnLxMHe"
     },
     {
       "kind": "coupon",
-      "id": "SpDPZKwi",
+      "id": "qNyPhcZB",
       "label": "DKP-First-year discount (15% × 12 mo)",
       "clause_ref": "4.3",
-      "url": "https://dashboard.stripe.com/acct_1TvmxsSk4Sgd5eKO/test/coupons/SpDPZKwi"
+      "url": "https://dashboard.stripe.com/acct_1TvmxsSk4Sgd5eKO/test/coupons/qNyPhcZB"
     },
     {
       "kind": "subscription",
-      "id": "sub_1UjCPMSk4Sgd5eKOEvvFmSqo",
+      "id": "sub_1UjDT6Sk4Sgd5eKOK3lLXjmc",
       "label": "Subscription for DKP-Acme Logistics Ltd.",
-      "url": "https://dashboard.stripe.com/acct_1TvmxsSk4Sgd5eKO/test/subscriptions/sub_1UjCPMSk4Sgd5eKOEvvFmSqo"
+      "url": "https://dashboard.stripe.com/acct_1TvmxsSk4Sgd5eKO/test/subscriptions/sub_1UjDT6Sk4Sgd5eKOK3lLXjmc"
+    },
+    {
+      "kind": "schedule",
+      "id": "sub_sched_1UjDT7Sk4Sgd5eKOtRPq2qT2",
+      "label": "Subscription Schedule (2 phases)",
+      "url": "https://dashboard.stripe.com/acct_1TvmxsSk4Sgd5eKO/test/subscription_schedules/sub_sched_1UjDT7Sk4Sgd5eKOtRPq2qT2"
     }
   ],
   "applied": [
@@ -96,44 +102,37 @@ export const SAMPLE_RESULT: ApproveResult | null = {
     {
       "clause_ref": "4.2",
       "name": "Document overage",
-      "quote": "Each document processed in excess of this allowance shall be charged at USD $0.05 per document, billed monthly in arrears.",
+      "quote": "Each document processed in excess of this allowance shall be charged at USD $0.05 per document, billed\nmonthly in arrears.",
       "how": "Metered subscription item",
       "detail": "USD 0.06 per document, billed in arrears via meter dkp_clausebill_document"
     },
     {
       "clause_ref": "4.4",
       "name": "Platform fee step-up",
-      "quote": "Price Step-Up. Commencing with the thirteenth (13th) month of the Term, the Platform Fee shall increase to USD $2,400 per month for the remainder of the Term.",
-      "how": "Scheduled step-up (metadata)",
-      "detail": "Price price_1UjCPLSk4Sgd5eKODMbGeHwq recorded on the subscription; takes effect 2028-01-01. (Subscription Schedules: next.)"
+      "quote": "Price Step-Up. Commencing with the thirteenth (13th) month of the Term, the Platform Fee shall\nincrease to USD $2,400 per month for the remainder of the Term.",
+      "how": "Subscription Schedule phase",
+      "detail": "USD 2,400/month replaces the base fee from 2028-01-01 (schedule sub_sched_1UjDT7Sk4Sgd5eKOtRPq2qT2)"
     },
     {
       "clause_ref": "2.1",
       "name": "Subscription term",
       "quote": "Term. The initial subscription term is twenty-four (24) months, commencing on January 1, 2027 (the \"Subscription Start Date\") and ending on December 31, 2028.",
       "how": "Subscription metadata",
-      "detail": "24 months · Initial term ends December 31, 2028. Order Form Effective Date is December 1, 2026."
-    },
-    {
-      "clause_ref": "1.1",
-      "name": "Named user limit",
-      "quote": "Provider grants Customer access to the Brightstack Document Intelligence Platform (the \"Service\") for use by up to 25 named users.",
-      "how": "Subscription metadata",
-      "detail": "25 named users · Non-priced usage limit; no per-user fee stated."
+      "detail": "24 months · Ends December 31, 2028. Up to 25 named users (clause 1.1)."
     },
     {
       "clause_ref": "4.3",
       "name": "First-year discount",
-      "quote": "First-Year Discount. For the first twelve (12) months of the Term, the Platform Fee in Section 4.1 shall be discounted by fifteen percent (15%), resulting in a discounted Platform Fee of USD $1,700 per month.",
+      "quote": "First-Year Discount. For the first twelve (12) months of the Term, the Platform Fee in Section 4.1 shall\nbe discounted by fifteen percent (15%), resulting in a discounted Platform Fee of USD $1,700 per month.",
       "how": "Coupon",
       "detail": "15% off for 12 months on clause 4.1"
     },
     {
       "clause_ref": "5.1",
       "name": "Payment terms",
-      "quote": "Payment Terms. All invoices are payable within fifteen (15) days of the invoice date (Net 15), by the payment card on file or bank transfer.",
+      "quote": "Payment Terms. All invoices are payable within fifteen (15) days of the invoice date (Net 15), by the\npayment card on file or bank transfer.",
       "how": "Invoice due days + metadata",
-      "detail": "15 days · Net 15 from invoice date; payment by card on file or bank transfer. All fees in US Dollars and exclusive of applicable taxes."
+      "detail": "15 days · Net 15; payment by card on file or bank transfer. All fees in USD, exclusive of applicable taxes."
     }
   ],
   "invoice_preview": {
@@ -141,7 +140,7 @@ export const SAMPLE_RESULT: ApproveResult | null = {
     "subtotal": 200000,
     "total": 170000,
     "total_discount": 30000,
-    "period_start": 1796451920,
+    "period_start": 1796455996,
     "period_end": 1798761600,
     "lines": [
       {
@@ -160,13 +159,13 @@ export const SAMPLE_RESULT: ApproveResult | null = {
         "quantity": 0,
         "clause_ref": "4.2",
         "term_name": "Document overage",
-        "quote": "Each document processed in excess of this allowance shall be charged at USD $0.05 per document, billed monthly in arrears."
+        "quote": "Each document processed in excess of this allowance shall be charged at USD $0.05 per document, billed\nmonthly in arrears."
       }
     ]
   },
   "meter_event": {
     "ok": true,
-    "identifier": "3396d848-8d67-4d27-b7de-1f47869f819d"
+    "identifier": "00b7d64b-db29-4f69-ad6a-f5980b960133"
   },
-  "created_at": "2026-12-05T06:25:23.150Z"
+  "created_at": "2026-12-05T07:33:20.194Z"
 };
