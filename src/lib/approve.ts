@@ -12,6 +12,12 @@ const toMinorDecimal = (amount: number) => String(Math.round(amount * 100 * 1000
 const ts = (d: string | null) => (d && /^\d{4}-\d{2}-\d{2}$/.test(d) ? Math.floor(Date.parse(d + "T00:00:00Z") / 1000) : null);
 const money = (amount: number, cur: string) => `${cur.toUpperCase()} ${amount.toLocaleString("en-US", { maximumFractionDigits: 4 })}`;
 
+function addMonths(unixTs: number, months: number): number {
+  const d = new Date(unixTs * 1000);
+  d.setUTCMonth(d.getUTCMonth() + Math.round(months));
+  return Math.floor(d.getTime() / 1000);
+}
+
 let accountId: string | null = null;
 async function dashBase(): Promise<string> {
   if (!accountId) {
@@ -109,6 +115,9 @@ export async function approveContract(input: {
 
   const steps = stepUpIndexes(terms);
   const items: Stripe.SubscriptionCreateParams.Item[] = [];
+  const itemTermIdx: number[] = []; // parallel to items
+  const stepPrice = new Map<number, string>(); // term index → step-up price id
+  const stepApplied = new Map<number, number>(); // term index → index in applied[]
   const addInvoiceItems: Stripe.SubscriptionCreateParams.AddInvoiceItem[] = [];
   const stepUps: string[] = [];
   const productByClause = new Map<string, string>();
@@ -131,9 +140,12 @@ export async function approveContract(input: {
       );
       if (steps.has(i)) {
         stepUps.push(`${t.clause_ref}: ${money(t.amount, currency)}/${t.cadence || "month"} from ${t.start_date} (${price.id})`);
+        stepPrice.set(i, price.id);
+        stepApplied.set(i, applied.length);
         applied.push({ clause_ref: t.clause_ref, name: t.name, quote: t.quote, how: "Scheduled step-up (metadata)", detail: `Price ${price.id} recorded on the subscription; takes effect ${t.start_date}. (Subscription Schedules: next.)` });
       } else {
         items.push({ price: price.id, metadata: meta(t) });
+        itemTermIdx.push(i);
         applied.push({ clause_ref: t.clause_ref, name: t.name, quote: t.quote, how: "Subscription item", detail: `${money(t.amount, currency)} per ${t.cadence || "month"}` });
       }
     } else if (t.type === "usage") {
@@ -146,6 +158,7 @@ export async function approveContract(input: {
         { idempotencyKey: key(`price-${i}`) },
       );
       items.push({ price: price.id, metadata: meta(t) });
+      itemTermIdx.push(i);
       applied.push({ clause_ref: t.clause_ref, name: t.name, quote: t.quote, how: "Metered subscription item", detail: `${money(t.amount, currency)} per ${unit}, billed in arrears via meter ${eventName}` });
     } else {
       price = await s.prices.create(
@@ -219,6 +232,52 @@ export async function approveContract(input: {
     { idempotencyKey: key("subscription") },
   );
   objects.push({ kind: "subscription", id: sub.id, label: `Subscription for DKP-${custName}`, url: `${base}/subscriptions/${sub.id}` });
+
+  // 4b. Price step-ups → Subscription Schedule phases (base flat fee swapped for the step-up price).
+  // Best effort: if Stripe rejects the schedule, the step-up stays recorded in subscription metadata.
+  const stepList = [...stepPrice.entries()]
+    .map(([i, priceId]) => ({ i, priceId, at: ts(terms[i].start_date)!, t: terms[i] }))
+    .sort((a, b) => a.at - b.at);
+  const baseFlatPos = itemTermIdx.flatMap((ti, pos) => (terms[ti].type === "flat" ? [pos] : []));
+  if (stepList.length && baseFlatPos.length === 1) {
+    try {
+      const termMonths = terms.find((t) => t.type === "term" && t.unit === "months" && t.amount)?.amount ?? null;
+      const startTs = subStart ?? now;
+      const termEnd = termMonths ? addMonths(startTs, termMonths) : addMonths(stepList[stepList.length - 1].at, 12);
+      const sched = await s.subscriptionSchedules.create({ from_subscription: sub.id }, { idempotencyKey: key("schedule") });
+      const basePrice = items[baseFlatPos[0]].price as string;
+      const phaseItems = (swapTo?: { priceId: string; t: Term }) =>
+        items.map((it) =>
+          swapTo && it.price === basePrice ? { price: swapTo.priceId, metadata: meta(swapTo.t) } : { price: it.price as string, metadata: it.metadata as Record<string, string> },
+        );
+      const phases: Stripe.SubscriptionScheduleUpdateParams.Phase[] = [
+        {
+          start_date: sched.phases[0].start_date,
+          end_date: stepList[0].at,
+          items: phaseItems(),
+          discounts: discounts.length ? discounts : undefined,
+          metadata: { phase: "initial", clause_ref: terms[itemTermIdx[baseFlatPos[0]]].clause_ref || "—" },
+        },
+        ...stepList.map((st, k) => ({
+          end_date: k + 1 < stepList.length ? stepList[k + 1].at : Math.max(termEnd, st.at + 86400 * 28),
+          items: phaseItems({ priceId: st.priceId, t: st.t }),
+          metadata: { phase: `step_up_${k + 1}`, clause_ref: st.t.clause_ref || "—", contract_id: contractId },
+        })),
+      ];
+      const updated = await s.subscriptionSchedules.update(
+        sched.id,
+        { end_behavior: "release", proration_behavior: "none", phases, metadata: meta() },
+        { idempotencyKey: key("schedule-update") },
+      );
+      objects.push({ kind: "schedule", id: updated.id, label: `Subscription Schedule (${phases.length} phases)`, url: `${base}/subscription_schedules/${updated.id}` });
+      for (const st of stepList) {
+        const ai = stepApplied.get(st.i);
+        if (ai != null) applied[ai] = { ...applied[ai], how: "Subscription Schedule phase", detail: `${money(st.t.amount!, currency)}/${st.t.cadence || "month"} replaces the base fee from ${st.t.start_date} (schedule ${updated.id})` };
+      }
+    } catch (err) {
+      console.error("schedule failed, step-up kept in metadata:", err instanceof Error ? err.message : "unknown");
+    }
+  }
 
   // 5. Bill our own user: one contract_activated event, deduped by contract id.
   let meterEvent: ApproveResult["meter_event"] = { ok: true, identifier: contractId };

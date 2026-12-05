@@ -5,7 +5,7 @@ const fmt = (minor: number, cur: string) =>
   new Intl.NumberFormat("en-US", { style: "currency", currency: cur.toUpperCase() }).format(minor / 100);
 const day = (t: number | null) => (t ? new Date(t * 1000).toISOString().slice(0, 10) : "—");
 const KIND_LABEL: Record<string, string> = {
-  customer: "Customer", product: "Product", price: "Price", meter: "Meter", coupon: "Coupon", subscription: "Subscription",
+  customer: "Customer", product: "Product", price: "Price", meter: "Meter", coupon: "Coupon", subscription: "Subscription", schedule: "Schedule",
 };
 
 export default function DoneView({ r, sample = false }: { r: ApproveResult; sample?: boolean }) {

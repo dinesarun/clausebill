@@ -1,6 +1,6 @@
 // Shared result shape for /api/approve and the /done page.
 export type CreatedObject = {
-  kind: "customer" | "product" | "price" | "meter" | "coupon" | "subscription";
+  kind: "customer" | "product" | "price" | "meter" | "coupon" | "subscription" | "schedule";
   id: string;
   label: string;
   clause_ref?: string;
