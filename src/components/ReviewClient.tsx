@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { loadContract } from "@/lib/contract-store";
-import { blankTerm, TERM_TYPES, type ExtractResult, type Term } from "@/lib/terms";
+import { blankTerm, reviewIssues, TERM_TYPES, type ExtractResult, type Term } from "@/lib/terms";
 
 type Customer = ExtractResult["customer"];
 const PRICED = new Set(["flat", "usage", "one_time", "minimum"]);
@@ -76,12 +76,20 @@ export default function ReviewClient({ id }: { id: string }) {
     !manual && original[i] !== undefined && original[i][field] !== terms[i][field];
   const invalid = terms.map(problems);
   const anyInvalid = invalid.some((p) => p.length > 0);
+  const issues = reviewIssues(terms);
+  const issuesFor = (i: number) => issues.filter((x) => x.index === i);
+  const globalIssues = issues.filter((x) => x.index == null);
+  const lowCount = terms.filter((t) => t.confidence === "low").length;
 
   async function approve() {
     setShowErrors(true);
     setError(null);
     if (anyInvalid || terms.length === 0) {
       setError("Fix the highlighted fields before approving.");
+      return;
+    }
+    if (issues.length) {
+      setError(`Resolve the ${issues.length} issue${issues.length > 1 ? "s" : ""} marked in red before approving.`);
       return;
     }
     setApproving(true);
@@ -127,6 +135,21 @@ export default function ReviewClient({ id }: { id: string }) {
         </div>
       )}
 
+      {!manual && (lowCount > 0 || issues.length > 0) && (
+        <div className="mb-6 flex flex-wrap gap-3 text-sm">
+          {lowCount > 0 && (
+            <span className="rounded-lg border border-amber-300 bg-amber-50 px-3 py-1.5 text-amber-900">
+              {lowCount} term{lowCount > 1 ? "s" : ""} the AI wasn&apos;t sure about — amber border, check against the clause
+            </span>
+          )}
+          {issues.length > 0 && (
+            <span className="rounded-lg border border-red-300 bg-red-50 px-3 py-1.5 text-red-800">
+              {issues.length} issue{issues.length > 1 ? "s" : ""} to fix before Stripe can bill this correctly
+            </span>
+          )}
+        </div>
+      )}
+
       <section className="mb-6 rounded-xl border border-zinc-200 bg-white p-4">
         <h2 className="text-sm font-semibold text-zinc-900">Customer (billed party)</h2>
         <div className="mt-2 grid gap-3 sm:grid-cols-3">
@@ -152,12 +175,13 @@ export default function ReviewClient({ id }: { id: string }) {
           {terms.map((t, i) => {
             const low = t.confidence === "low";
             const active = i === selected;
+            const mine = issuesFor(i);
             return (
               <div
                 key={i}
                 onClick={() => setSelected(i)}
                 className={`cursor-pointer rounded-xl border-2 bg-white p-4 transition ${
-                  low ? "border-amber-400 bg-amber-50/40" : active ? "border-indigo-500" : "border-zinc-200"
+                  mine.length ? "border-red-400 bg-red-50/30" : low ? "border-amber-400 bg-amber-50/40" : active ? "border-indigo-500" : "border-zinc-200"
                 } ${active ? "shadow-md ring-2 ring-indigo-200" : ""}`}
               >
                 <div className="mb-2 flex items-center justify-between gap-2">
@@ -240,6 +264,9 @@ export default function ReviewClient({ id }: { id: string }) {
                     />
                   </label>
                 </div>
+                {mine.map((x, k) => (
+                  <p key={k} className="mt-3 rounded-md bg-red-100 px-3 py-2 text-xs text-red-800">⚠ {x.message}</p>
+                ))}
                 {active && t.quote && (
                   <blockquote className="mt-3 border-l-4 border-indigo-300 bg-indigo-50/50 py-2 pr-2 pl-3 font-serif text-sm leading-relaxed text-zinc-800 lg:hidden">
                     <span className="mr-1 font-mono text-xs text-indigo-700 not-italic">§ {t.clause_ref}</span>“{t.quote}”
@@ -258,6 +285,9 @@ export default function ReviewClient({ id }: { id: string }) {
           >
             + Add term
           </button>
+          {globalIssues.map((x, k) => (
+            <p key={k} className="rounded-md bg-red-100 px-3 py-2 text-sm text-red-800">⚠ {x.message}</p>
+          ))}
         </div>
 
         {/* Right: source clause for the selected term */}

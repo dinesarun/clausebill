@@ -58,3 +58,61 @@ export function blankTerm(): Term {
     confidence: "low",
   };
 }
+
+// ---------- Review checks (shared: browser shows them, server enforces them) ----------
+
+export type ReviewIssue = { index: number | null; message: string };
+
+const PRICED_TYPES = new Set(["flat", "usage", "one_time"]);
+const isPercentUnit = (u: string | null) => !!u && /percent|%|\bpct\b/i.test(u);
+const dateTs = (d: string | null) => (d && /^\d{4}-\d{2}-\d{2}$/.test(d) ? Date.parse(d + "T00:00:00Z") : null);
+const ref = (t: Term) => (t.clause_ref ? `clause ${t.clause_ref}` : `"${t.name || "this term"}"`);
+
+/** Flat terms that start after the earliest flat start are step-ups (recorded in metadata, not billed now). */
+export function stepUpIndexes(terms: Term[]): Set<number> {
+  const starts = terms.map((t) => (t.type === "flat" && t.amount ? dateTs(t.start_date) : null));
+  const valid = starts.filter((x): x is number => x != null);
+  const min = valid.length ? Math.min(...valid) : null;
+  return new Set(starts.flatMap((s, i) => (min != null && s != null && s > min ? [i] : [])));
+}
+
+/** Problems that would make Stripe bill the wrong thing (or reject it). Empty = OK to approve. */
+export function reviewIssues(terms: Term[]): ReviewIssue[] {
+  const issues: ReviewIssue[] = [];
+  const priced = terms.map((t, i) => ({ t, i })).filter(({ t }) => PRICED_TYPES.has(t.type) && t.amount != null && t.amount > 0);
+
+  // 1. Percentages can't be a per-unit Stripe price.
+  for (const { t, i } of priced) {
+    if (isPercentUnit(t.unit) || /\bpercent\b|%/i.test(t.name)) {
+      issues.push({ index: i, message: `Percentage fee — Stripe prices are per unit, so ${t.amount} would be billed as ${(t.currency || "").toUpperCase()} ${t.amount}, not ${t.amount}%. Remove it or enter a per-unit amount.` });
+    }
+  }
+
+  // 2. Same fee twice → billed twice.
+  const seen = new Map<string, Term>();
+  for (const { t, i } of priced) {
+    // Cadence only distinguishes flat fees; a usage rate is the same fee whatever cadence the AI wrote.
+    const k = [t.type, t.amount, (t.currency || "").toLowerCase(), (t.unit || "").toLowerCase(), t.type === "flat" ? t.cadence || "" : ""].join("|");
+    const first = seen.get(k);
+    if (first) issues.push({ index: i, message: `Same fee as ${ref(first)} — remove one so it isn't billed twice.` });
+    else seen.set(k, t);
+  }
+
+  // 3. One currency per subscription.
+  const curCount = new Map<string, number>();
+  for (const { t } of priced) curCount.set((t.currency || "usd").toLowerCase(), (curCount.get((t.currency || "usd").toLowerCase()) ?? 0) + 1);
+  if (curCount.size > 1) {
+    const main = [...curCount.entries()].sort((a, b) => b[1] - a[1])[0][0];
+    for (const { t, i } of priced) {
+      if ((t.currency || "usd").toLowerCase() !== main) issues.push({ index: i, message: `Currency ${(t.currency || "").toUpperCase()} differs from the other fees (${main.toUpperCase()}). Stripe needs one currency per subscription.` });
+    }
+  }
+
+  // (Mixed intervals are fine: Stripe accepts e.g. a yearly fee + monthly metered usage on one subscription.)
+  const steps = stepUpIndexes(terms);
+  const recurring = priced.filter(({ t, i }) => (t.type === "flat" && !steps.has(i)) || t.type === "usage");
+
+  // 5. Something recurring to bill.
+  if (recurring.length === 0) issues.push({ index: null, message: "Nothing recurring to bill: add at least one flat or usage fee with an amount." });
+  return issues;
+}

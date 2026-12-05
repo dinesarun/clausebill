@@ -2,7 +2,7 @@ import "server-only";
 import Stripe from "stripe";
 import { stripe, APP_TAG } from "./stripe";
 import { ACTIVATION_EVENT } from "./billing";
-import type { Extraction, Term } from "./terms";
+import { reviewIssues, stepUpIndexes, type Extraction, type Term } from "./terms";
 import type { ApproveResult, AppliedTerm, CreatedObject, PreviewLine } from "./approve-types";
 
 const cut = (s: string, n = 490) => (s.length > n ? s.slice(0, n - 1) + "…" : s);
@@ -74,6 +74,12 @@ export async function approveContract(input: {
     ...(t ? { clause_ref: t.clause_ref || "—", term_name: cut(t.name, 100), quote: cut(t.quote) } : {}),
   });
 
+  // Same checks the review screen shows — enforced before anything is created in Stripe.
+  const issues = reviewIssues(terms);
+  if (issues.length) {
+    throw new ApproveError(issues.map((x) => (x.index != null ? `Clause ${terms[x.index].clause_ref || x.index + 1}: ${x.message}` : x.message)).join(" "));
+  }
+
   const priced = terms.filter((t) => ["flat", "usage", "one_time"].includes(t.type));
   const currencies = new Set(priced.map((t) => (t.currency || "usd").toLowerCase()));
   if (currencies.size > 1) throw new ApproveError(`All fees must share one currency (found ${[...currencies].join(", ")}).`);
@@ -101,6 +107,7 @@ export async function approveContract(input: {
   const flatStarts = flats.map((t) => ts(t.start_date)).filter((x): x is number => x != null);
   const subStart = flatStarts.length ? Math.min(...flatStarts) : null;
 
+  const steps = stepUpIndexes(terms);
   const items: Stripe.SubscriptionCreateParams.Item[] = [];
   const addInvoiceItems: Stripe.SubscriptionCreateParams.AddInvoiceItem[] = [];
   const stepUps: string[] = [];
@@ -122,8 +129,7 @@ export async function approveContract(input: {
         { product: product.id, currency, unit_amount: toMinor(t.amount), recurring: recurringFor(t.cadence), nickname: cut(`DKP ${t.name}`, 100), metadata: meta(t) },
         { idempotencyKey: key(`price-${i}`) },
       );
-      const start = ts(t.start_date);
-      if (subStart != null && start != null && start > subStart) {
+      if (steps.has(i)) {
         stepUps.push(`${t.clause_ref}: ${money(t.amount, currency)}/${t.cadence || "month"} from ${t.start_date} (${price.id})`);
         applied.push({ clause_ref: t.clause_ref, name: t.name, quote: t.quote, how: "Scheduled step-up (metadata)", detail: `Price ${price.id} recorded on the subscription; takes effect ${t.start_date}. (Subscription Schedules: next.)` });
       } else {

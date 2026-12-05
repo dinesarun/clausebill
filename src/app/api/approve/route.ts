@@ -39,6 +39,10 @@ export async function POST(req: NextRequest) {
         { status: 409 },
       );
     }
+    if (err instanceof Stripe.errors.StripeInvalidRequestError) {
+      // Show Stripe's own reason (it's about the reviewed terms, never secrets).
+      return NextResponse.json({ error: `Stripe rejected this billing setup: ${err.message}` }, { status: 400 });
+    }
     console.error("approve failed:", err instanceof Error ? err.message : "unknown");
     return NextResponse.json({ error: "Stripe couldn't create the billing. Please try again." }, { status: 502 });
   }

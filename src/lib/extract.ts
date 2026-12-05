@@ -24,6 +24,12 @@ For each term return:
 
 Also return the customer (the party being billed — not the provider): legal name, billing email if stated, and country as ISO 3166-1 alpha-2.
 
+Special cases:
+- A fixed quantity at a unit price (e.g. "25 seats at £45 per seat per month", "4 locations at €150 each") is ONE flat term with amount = quantity × unit price; put the quantity and unit price in notes.
+- Never return the same fee twice. If one rate is described in two ways (e.g. a drawdown rate that also applies to overage), return it once and explain in notes.
+- Percentage-based fees (a % of revenue, GMV or transaction value) are not per-unit prices: return them with unit "percent of …", amount = the percentage, and confidence "low".
+- Tiered rates: return one usage term per tier, name each tier with its range, and set confidence "low".
+
 Rules: extract only what is stated; never invent amounts; if unsure set confidence "low". Prefer the operative clause over summary tables for quotes and clause refs. If the document is not a contract or has no billing terms, return an empty terms array.`;
 
 let client: Anthropic | null = null;
