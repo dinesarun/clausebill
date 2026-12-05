@@ -25,6 +25,17 @@ export type PreviewLine = {
   quote: string | null;
 };
 
+export type StripeCall = {
+  method: "POST" | "GET";
+  path: string;
+  id: string | null;
+  what: string;
+  clause?: string;
+  idempotency_key?: string;
+  status: "created" | "reused" | "replayed" | "failed";
+  ms: number; // since approve started
+};
+
 export type ApproveResult = {
   contract_id: string;
   filename: string;
@@ -43,5 +54,6 @@ export type ApproveResult = {
     lines: PreviewLine[];
   } | null;
   meter_event: { ok: boolean; identifier: string; error?: string };
+  stripe_log?: StripeCall[];
   created_at: string;
 };

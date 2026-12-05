@@ -1,5 +1,6 @@
 import Link from "next/link";
-import type { ApproveResult } from "@/lib/approve-types";
+import type { ApproveResult, StripeCall } from "@/lib/approve-types";
+import { StripePanel, StripeLine } from "./StripePanel";
 
 const fmt = (minor: number, cur: string) =>
   new Intl.NumberFormat("en-US", { style: "currency", currency: cur.toUpperCase() }).format(minor / 100);
@@ -8,11 +9,30 @@ const KIND_LABEL: Record<string, string> = {
   customer: "Customer", product: "Product", price: "Price", meter: "Meter", coupon: "Coupon", subscription: "Subscription", schedule: "Schedule",
 };
 
+const PATHS: Record<string, string> = {
+  customer: "/v1/customers", product: "/v1/products", price: "/v1/prices", meter: "/v1/billing/meters",
+  coupon: "/v1/coupons", subscription: "/v1/subscriptions", schedule: "/v1/subscription_schedules",
+};
+
+/** Results saved before the API log existed: rebuild an approximate log from the created objects. */
+function logOf(r: ApproveResult): StripeCall[] {
+  if (r.stripe_log?.length) return r.stripe_log;
+  const derived: StripeCall[] = r.objects.map((o) => ({ method: "POST", path: PATHS[o.kind], id: o.id, what: o.label, clause: o.clause_ref, status: "created", ms: 0 }));
+  if (r.invoice_preview) derived.push({ method: "POST", path: "/v1/invoices/create_preview", id: null, what: `Upcoming invoice: ${r.invoice_preview.lines.length} lines`, status: "created", ms: 0 });
+  derived.push({ method: "POST", path: "/v1/billing/meter_events", id: null, what: "contract_activated · value 1", status: r.meter_event.ok ? "created" : "failed", ms: 0 });
+  return derived;
+}
+
 export default function DoneView({ r, sample = false }: { r: ApproveResult; sample?: boolean }) {
+  const log = logOf(r);
+  const urlById = new Map(r.objects.map((o) => [o.id, o.url]));
+  const totalMs = log.reduce((m, c) => Math.max(m, c.ms), 0);
   const inv = r.invoice_preview;
   const counts = r.objects.reduce<Record<string, number>>((a, o) => ((a[o.kind] = (a[o.kind] ?? 0) + 1), a), {});
   return (
-    <main className="mx-auto w-full max-w-5xl flex-1 px-4 py-8 sm:px-6">
+    <main className="mx-auto w-full max-w-[1440px] flex-1 px-4 py-8 sm:px-6">
+     <div className="xl:grid xl:grid-cols-[minmax(0,1fr)_minmax(300px,22%)] xl:gap-6">
+     <div className="min-w-0">
       {sample && (
         <div className="mb-4 rounded-lg border border-indigo-200 bg-indigo-50 px-4 py-3 text-sm text-indigo-900">
           <strong>Sample result</strong> — a real run of the Brightstack demo contract in the Stripe test sandbox,
@@ -137,6 +157,31 @@ export default function DoneView({ r, sample = false }: { r: ApproveResult; samp
         <Link href="/upload" className="text-indigo-600 underline">Upload another contract</Link>
         <Link href="/" className="text-indigo-600 underline">Home</Link>
       </div>
+     </div>
+     <div className="mt-8 xl:mt-0">
+      <div className="xl:sticky xl:top-4 xl:max-h-[calc(100vh-2rem)] xl:overflow-auto">
+        <StripePanel
+          title="Stripe API log"
+          subtitle={`${log.length} calls${totalMs ? ` in ${(totalMs / 1000).toFixed(1)}s` : ""} · all from reviewed terms`}
+          footer={<>Every create call carried an idempotency key (<code className="font-mono">dkp-{r.contract_id.slice(0, 8)}…</code>). Approving the same contract again replays these objects instead of creating new ones. The $29 is one <code className="font-mono">contract_activated</code> meter event, identifier = contract id.</>}
+        >
+          {log.map((c, k) => (
+            <StripeLine
+              key={k}
+              method={c.method}
+              path={c.path}
+              what={c.what}
+              clause={c.clause}
+              id={c.id}
+              href={c.id ? urlById.get(c.id) : undefined}
+              status={c.status}
+              detail={c.idempotency_key ? `Idempotency-Key: ${c.idempotency_key.replace(r.contract_id, r.contract_id.slice(0, 8) + "…")}` : undefined}
+            />
+          ))}
+        </StripePanel>
+      </div>
+     </div>
+     </div>
     </main>
   );
 }

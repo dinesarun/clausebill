@@ -1,9 +1,10 @@
 import "server-only";
 import Stripe from "stripe";
-import { stripe, APP_TAG } from "./stripe";
+import { stripe, APP_TAG, dashBase } from "./stripe";
 import { ACTIVATION_EVENT } from "./billing";
 import { reviewIssues, stepUpIndexes, type Extraction, type Term } from "./terms";
-import type { ApproveResult, AppliedTerm, CreatedObject, PreviewLine } from "./approve-types";
+import { couponMonths } from "./stripe-plan";
+import type { ApproveResult, AppliedTerm, CreatedObject, PreviewLine, StripeCall } from "./approve-types";
 
 const cut = (s: string, n = 490) => (s.length > n ? s.slice(0, n - 1) + "…" : s);
 const slug = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_|_$/g, "").slice(0, 30) || "unit";
@@ -18,28 +19,16 @@ function addMonths(unixTs: number, months: number): number {
   return Math.floor(d.getTime() / 1000);
 }
 
-let accountId: string | null = null;
-async function dashBase(): Promise<string> {
-  if (!accountId) {
-    try {
-      accountId = (await stripe().accounts.retrieveCurrent()).id;
-    } catch {
-      accountId = "";
-    }
-  }
-  return accountId ? `https://dashboard.stripe.com/${accountId}/test` : "https://dashboard.stripe.com/test";
-}
-
 function recurringFor(cadence: string | null): { interval: "month" | "year"; interval_count?: number } {
   if (cadence === "year") return { interval: "year" };
   if (cadence === "quarter") return { interval: "month", interval_count: 3 };
   return { interval: "month" };
 }
 
-async function findOrCreateMeter(eventName: string, displayName: string): Promise<string> {
+async function findOrCreateMeter(eventName: string, displayName: string): Promise<{ id: string; reused: boolean }> {
   const s = stripe();
   for await (const m of s.billing.meters.list({ status: "active", limit: 100 })) {
-    if (m.event_name === eventName) return m.id;
+    if (m.event_name === eventName) return { id: m.id, reused: true };
   }
   const m = await s.billing.meters.create(
     {
@@ -51,7 +40,7 @@ async function findOrCreateMeter(eventName: string, displayName: string): Promis
     },
     { idempotencyKey: `dkp-meter-${eventName}` },
   );
-  return m.id;
+  return { id: m.id, reused: false };
 }
 
 export class ApproveError extends Error {}
@@ -92,6 +81,12 @@ export async function approveContract(input: {
   const currency = [...currencies][0] || "usd";
 
   const objects: CreatedObject[] = [];
+  const t0 = Date.now();
+  const stripeLog: StripeCall[] = [];
+  // Stripe marks a response replayed from an idempotency key; surface it so retries are visible.
+  const statusOf = (o: unknown): StripeCall["status"] =>
+    (o as { lastResponse?: { headers?: Record<string, string> } })?.lastResponse?.headers?.["idempotent-replayed"] === "true" ? "replayed" : "created";
+  const call = (c: Omit<StripeCall, "ms">) => stripeLog.push({ ...c, ms: Date.now() - t0 });
   const applied: AppliedTerm[] = [];
   const priceToTerm = new Map<string, Term>();
 
@@ -106,6 +101,7 @@ export async function approveContract(input: {
     },
     { idempotencyKey: key("customer") },
   );
+  call({ method: "POST", path: "/v1/customers", id: customer.id, what: `Customer ${customer.name}`, idempotency_key: key("customer"), status: statusOf(customer) });
   objects.push({ kind: "customer", id: customer.id, label: customer.name ?? custName, url: `${base}/customers/${customer.id}` });
 
   // Earliest flat start = subscription start; later flats are step-ups.
@@ -129,6 +125,7 @@ export async function approveContract(input: {
       { name: `DKP-${t.name} — ${custName}`, metadata: meta(t) },
       { idempotencyKey: key(`product-${i}`) },
     );
+    call({ method: "POST", path: "/v1/products", id: product.id, what: `Product ${product.name}`, clause: t.clause_ref, idempotency_key: key(`product-${i}`), status: statusOf(product) });
     objects.push({ kind: "product", id: product.id, label: product.name, clause_ref: t.clause_ref, url: `${base}/products/${product.id}` });
     if (t.clause_ref) productByClause.set(t.clause_ref, product.id);
 
@@ -151,7 +148,9 @@ export async function approveContract(input: {
     } else if (t.type === "usage") {
       const unit = t.unit || "unit";
       const eventName = `dkp_clausebill_${slug(unit)}`;
-      const meterId = await findOrCreateMeter(eventName, cut(`DKP ClauseBill ${unit}`, 100));
+      const meter = await findOrCreateMeter(eventName, cut(`DKP ClauseBill ${unit}`, 100));
+      const meterId = meter.id;
+      call({ method: meter.reused ? "GET" : "POST", path: "/v1/billing/meters", id: meterId, what: `Meter ${eventName}`, clause: t.clause_ref, status: meter.reused ? "reused" : "created" });
       objects.push({ kind: "meter", id: meterId, label: `Meter ${eventName}`, clause_ref: t.clause_ref, url: `${base}/meters/${meterId}` });
       price = await s.prices.create(
         { product: product.id, currency, unit_amount_decimal: Stripe.Decimal.from(toMinorDecimal(t.amount)), recurring: { interval: "month", usage_type: "metered", meter: meterId }, nickname: cut(`DKP ${t.name} per ${unit}`, 100), metadata: meta(t) },
@@ -169,6 +168,7 @@ export async function approveContract(input: {
       applied.push({ clause_ref: t.clause_ref, name: t.name, quote: t.quote, how: "One-time charge on first invoice", detail: money(t.amount, currency) });
     }
     priceToTerm.set(price.id, t);
+    call({ method: "POST", path: "/v1/prices", id: price.id, what: `Price ${price.nickname ?? t.name}${price.recurring?.usage_type === "metered" ? " (metered)" : price.recurring ? ` / ${price.recurring.interval}` : " (one-time)"}`, clause: t.clause_ref, idempotency_key: key(`price-${i}`), status: statusOf(price) });
     objects.push({ kind: "price", id: price.id, label: price.nickname ?? t.name, clause_ref: t.clause_ref, url: `${base}/prices/${price.id}` });
   }
 
@@ -178,9 +178,9 @@ export async function approveContract(input: {
   const discounts: Stripe.SubscriptionCreateParams.Discount[] = [];
   const subMeta: Record<string, string> = { ...meta(), source_file: cut(input.filename, 200), customer_name: cut(custName, 200) };
   for (const [i, t] of terms.entries()) {
-    if (t.type === "discount" && t.amount && t.amount > 0 && (t.unit === "percent" || !t.currency)) {
-      const months = /first\s+(?:\w+\s+)?\(?(\d+)\)?\s+months/i.exec(t.quote)?.[1];
-      if (months && t.amount < 100) {
+    {
+      const months = couponMonths(t);
+      if (months && t.amount) {
         const ref = /section\s+([\w.]+)/i.exec(t.quote)?.[1]?.replace(/\.$/, "");
         const product = ref ? productByClause.get(ref) : undefined;
         const coupon = await s.coupons.create(
@@ -195,6 +195,7 @@ export async function approveContract(input: {
           { idempotencyKey: key(`coupon-${i}`) },
         );
         discounts.push({ coupon: coupon.id });
+        call({ method: "POST", path: "/v1/coupons", id: coupon.id, what: `Coupon ${t.amount}% × ${months} months`, clause: t.clause_ref, idempotency_key: key(`coupon-${i}`), status: statusOf(coupon) });
         objects.push({ kind: "coupon", id: coupon.id, label: `${coupon.name} (${t.amount}% × ${months} mo)`, clause_ref: t.clause_ref, url: `${base}/coupons/${coupon.id}` });
         applied.push({ clause_ref: t.clause_ref, name: t.name, quote: t.quote, how: "Coupon", detail: `${t.amount}% off for ${months} months${product ? ` on clause ${ref}` : ""}` });
         continue;
@@ -231,6 +232,7 @@ export async function approveContract(input: {
     },
     { idempotencyKey: key("subscription") },
   );
+  call({ method: "POST", path: "/v1/subscriptions", id: sub.id, what: `Subscription (${items.length} items${discounts.length ? ", coupon" : ""}), send_invoice · ${daysUntilDue}d`, idempotency_key: key("subscription"), status: statusOf(sub) });
   objects.push({ kind: "subscription", id: sub.id, label: `Subscription for DKP-${custName}`, url: `${base}/subscriptions/${sub.id}` });
 
   // 4b. Price step-ups → Subscription Schedule phases (base flat fee swapped for the step-up price).
@@ -269,6 +271,8 @@ export async function approveContract(input: {
         { end_behavior: "release", proration_behavior: "none", phases, metadata: meta() },
         { idempotencyKey: key("schedule-update") },
       );
+      call({ method: "POST", path: "/v1/subscription_schedules", id: sched.id, what: "Schedule from_subscription", idempotency_key: key("schedule"), status: statusOf(sched) });
+      call({ method: "POST", path: `/v1/subscription_schedules/${updated.id}`, id: updated.id, what: `Phases set: ${phases.length} (step-up ${stepList.map((x) => x.t.clause_ref).join(", ")})`, clause: stepList.map((x) => x.t.clause_ref).join(", "), idempotency_key: key("schedule-update"), status: statusOf(updated) });
       objects.push({ kind: "schedule", id: updated.id, label: `Subscription Schedule (${phases.length} phases)`, url: `${base}/subscription_schedules/${updated.id}` });
       for (const st of stepList) {
         const ai = stepApplied.get(st.i);
@@ -291,6 +295,7 @@ export async function approveContract(input: {
     // A duplicate identifier means it was already recorded — that's success.
     meterEvent = /identifier|duplicate|already/i.test(msg) ? { ok: true, identifier: contractId } : { ok: false, identifier: contractId, error: cut(msg, 200) };
   }
+  call({ method: "POST", path: "/v1/billing/meter_events", id: null, what: `contract_activated · value 1 → ${input.activatingCustomerId}`, idempotency_key: key("meter-event"), status: meterEvent.ok ? "created" : "failed" });
 
   // 6. Upcoming invoice preview, each line joined to its clause.
   let invoicePreview: ApproveResult["invoice_preview"] = null;
@@ -311,6 +316,7 @@ export async function approveContract(input: {
       };
     });
     const totalDiscount = (inv.total_discount_amounts ?? []).reduce((a, d) => a + d.amount, 0);
+    call({ method: "POST", path: "/v1/invoices/create_preview", id: null, what: `Upcoming invoice: ${inv.lines.data.length} lines · total ${(inv.total / 100).toFixed(2)} ${inv.currency}`, status: "created" });
     invoicePreview = {
       currency: inv.currency,
       subtotal: inv.subtotal,
@@ -321,6 +327,7 @@ export async function approveContract(input: {
       lines,
     };
   } catch (err) {
+    call({ method: "POST", path: "/v1/invoices/create_preview", id: null, what: "Invoice preview failed", status: "failed" });
     console.error("invoice preview failed:", err instanceof Error ? err.message : "unknown");
   }
 
@@ -334,6 +341,7 @@ export async function approveContract(input: {
     applied,
     invoice_preview: invoicePreview,
     meter_event: meterEvent,
+    stripe_log: stripeLog,
     created_at: new Date().toISOString(),
   };
 }

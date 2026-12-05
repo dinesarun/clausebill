@@ -21,3 +21,29 @@ export async function getActiveCustomerId(): Promise<string | null> {
   if (!id || !id.startsWith("cus_")) return null;
   return (await isCustomerActive(id)) ? id : null;
 }
+
+export type AccountSummary = {
+  customerId: string;
+  customerName: string;
+  activationEvent: string | null;
+  subscriptionId: string | null;
+  dashboard: string;
+};
+
+/** What Stripe knows about the logged-in ClauseBill user (for the Stripe panel). Never throws. */
+export async function getAccountSummary(customerId: string): Promise<AccountSummary | null> {
+  try {
+    const { dashBase } = await import("./stripe");
+    const [c, base] = await Promise.all([stripe().customers.retrieve(customerId), dashBase()]);
+    if (c.deleted) return null;
+    return {
+      customerId,
+      customerName: c.name ?? customerId,
+      activationEvent: c.metadata?.clausebill_activation_event || null,
+      subscriptionId: c.metadata?.clausebill_subscription || null,
+      dashboard: base,
+    };
+  } catch {
+    return null;
+  }
+}

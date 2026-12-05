@@ -18,3 +18,15 @@ export function baseUrl(): string {
 
 /** Tag on every object we create, so we never act on other teams' objects in the shared sandbox. */
 export const APP_TAG = "dkp-clausebill";
+
+let accountId: string | null = null;
+export async function dashBase(): Promise<string> {
+  if (!accountId) {
+    try {
+      accountId = (await stripe().accounts.retrieveCurrent()).id;
+    } catch {
+      accountId = "";
+    }
+  }
+  return accountId ? `https://dashboard.stripe.com/${accountId}/test` : "https://dashboard.stripe.com/test";
+}

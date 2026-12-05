@@ -4,6 +4,8 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { loadContract } from "@/lib/contract-store";
+import { stripePlan } from "@/lib/stripe-plan";
+import { StripePanel, StripeLine } from "@/components/StripePanel";
 import { blankTerm, reviewIssues, TERM_TYPES, type ExtractResult, type Term } from "@/lib/terms";
 
 type Customer = ExtractResult["customer"];
@@ -115,8 +117,11 @@ export default function ReviewClient({ id }: { id: string }) {
   const editedMark = (i: number, f: keyof Term) =>
     edited(i, f) ? <span className="ml-1 text-[10px] font-semibold text-indigo-600 uppercase">edited</span> : null;
 
+  const plan = stripePlan(terms, customer);
   return (
-    <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-8 sm:px-6">
+    <main className="mx-auto w-full max-w-[1440px] flex-1 px-4 py-8 sm:px-6">
+     <div className="xl:grid xl:grid-cols-[minmax(0,1fr)_minmax(300px,22%)] xl:gap-6">
+     <div className="min-w-0">
       <div className="mb-6">
         <p className="text-sm font-semibold tracking-widest text-indigo-600 uppercase">Review</p>
         <h1 className="mt-1 text-2xl font-bold text-zinc-900">{contract.filename}</h1>
@@ -359,6 +364,21 @@ export default function ReviewClient({ id }: { id: string }) {
           </button>
         </div>
       </div>
+     </div>
+     <div className="mt-8 xl:mt-0">
+      <div className="xl:sticky xl:top-4 xl:max-h-[calc(100vh-2rem)] xl:overflow-auto">
+        <StripePanel
+          title="Stripe plan — nothing sent yet"
+          subtitle={`Approve makes exactly these ${plan.length} API calls. It updates as you edit.`}
+          footer={<>Every call carries an idempotency key <code className="font-mono">dkp-{contract.id.slice(0, 8)}…-object</code>, so a retry or double-click never creates anything twice.{issues.length > 0 && <span className="mt-1 block text-red-600">Struck-through lines would bill wrongly — Approve is blocked until they&apos;re fixed.</span>}</>}
+        >
+          {plan.map((l, k) => (
+            <StripeLine key={k} method={l.method} path={l.path} what={l.what} detail={l.detail} clause={l.clause} tone={l.tone} status={l.tone === "blocked" ? "blocked" : "planned"} />
+          ))}
+        </StripePanel>
+      </div>
+     </div>
+     </div>
     </main>
   );
 }
