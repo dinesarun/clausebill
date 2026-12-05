@@ -8,7 +8,9 @@ prices, meters, subscription) and shows the upcoming-invoice preview, where ever
 
 Trust rule everywhere: **AI proposes, human approves, Stripe records.**
 
-Live demo: https://clausebill.vercel.app · [Sample result (no sign-up)](https://clausebill.vercel.app/done/sample)
+Live demo: https://clausebill.vercel.app · [Sample result (no sign-up)](https://clausebill.vercel.app/done/sample) · [Sample contracts to try](https://clausebill.vercel.app/samples)
+
+**Mentors/judges:** sign up with Stripe test card `4242 4242 4242 4242` (nothing is charged), then click **Try it** on any sample contract on the Upload page.
 
 > Hackathon build running in a Stripe **test** sandbox. All customers, contracts and charges are simulated.
 
