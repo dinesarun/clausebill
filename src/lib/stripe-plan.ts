@@ -18,7 +18,8 @@ export function couponMonths(t: Term): number | null {
   return m ? Number(m) : null;
 }
 
-const cents = (amount: number, cur: string) => `${Math.round(amount * 100 * 10000) / 10000} ${cur}`;
+const money = (amount: number, cur: string) => `${cur.toUpperCase()} ${amount.toLocaleString("en-US", { maximumFractionDigits: 4 })}`;
+const minor = (amount: number) => Math.round(amount * 100 * 10000) / 10000;
 const interval = (c: string | null) => (c === "year" ? "year" : c === "quarter" ? "month ×3" : "month");
 
 export function stripePlan(terms: Term[], customer: Extraction["customer"]): PlanLine[] {
@@ -41,11 +42,11 @@ export function stripePlan(terms: Term[], customer: Extraction["customer"]): Pla
         meters.add(ev);
         L.push({ method: "POST", path: "/v1/billing/meters", what: `Meter ${ev}`, detail: "sum · reused if it exists", clause: t.clause_ref, tone });
       }
-      L.push({ method: "POST", path: "/v1/prices", what: `Metered price ${cents(t.amount, cur)} per ${t.unit || "unit"}`, detail: "recurring.usage_type=metered · interval=month", clause: t.clause_ref, tone });
+      L.push({ method: "POST", path: "/v1/prices", what: `Metered price ${money(t.amount, cur)} per ${t.unit || "unit"}`, detail: `unit_amount_decimal=${minor(t.amount)} · usage_type=metered · interval=month`, clause: t.clause_ref, tone });
     } else if (t.type === "one_time") {
-      L.push({ method: "POST", path: "/v1/prices", what: `One-time price ${cents(t.amount, cur)}`, detail: "→ add_invoice_items on the first invoice", clause: t.clause_ref, tone });
+      L.push({ method: "POST", path: "/v1/prices", what: `One-time price ${money(t.amount, cur)}`, detail: `unit_amount=${minor(t.amount)} → add_invoice_items on the first invoice`, clause: t.clause_ref, tone });
     } else {
-      L.push({ method: "POST", path: "/v1/prices", what: `Recurring price ${cents(t.amount, cur)} / ${interval(t.cadence)}`, detail: steps.has(i) ? `step-up from ${t.start_date} → schedule phase` : "unit_amount (minor units)", clause: t.clause_ref, tone });
+      L.push({ method: "POST", path: "/v1/prices", what: `Recurring price ${money(t.amount, cur)} / ${interval(t.cadence)}`, detail: `unit_amount=${minor(t.amount)}${steps.has(i) ? ` · step-up from ${t.start_date} → schedule phase` : ""}`, clause: t.clause_ref, tone });
     }
   });
 
@@ -63,7 +64,8 @@ export function stripePlan(terms: Term[], customer: Extraction["customer"]): Pla
     detail: `collection_method=send_invoice · days_until_due=${net?.amount ? Math.round(net.amount) : 30}${metaTerms.length ? ` · metadata: ${metaTerms.map((t) => t.clause_ref || t.name).join(", ")}` : ""}`,
   });
   if (steps.size) {
-    L.push({ method: "POST", path: "/v1/subscription_schedules", what: `Schedule with ${steps.size + 1} phases`, detail: "from_subscription → phases swap in the step-up price · end_behavior=release", clause: [...steps].map((i) => terms[i].clause_ref).join(", ") });
+    L.push({ method: "POST", path: "/v1/subscription_schedules", what: "Schedule from_subscription", detail: "wraps the subscription so future prices can be scheduled" });
+    L.push({ method: "POST", path: "/v1/subscription_schedules/:id", what: `Set ${steps.size + 1} phases`, detail: "later phases swap in the step-up price · end_behavior=release", clause: [...steps].map((i) => terms[i].clause_ref).join(", ") });
   }
   L.push({ method: "POST", path: "/v1/invoices/create_preview", what: "Upcoming invoice preview", detail: "each line joined back to its clause", tone: "muted" });
   L.push({ method: "POST", path: "/v1/billing/meter_events", what: "contract_activated · value 1", detail: "on YOUR customer → $29 · identifier = contract id", tone: "muted" });

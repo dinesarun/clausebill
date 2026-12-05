@@ -16,7 +16,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
     <html lang="en" className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}>
       <body className="flex min-h-full flex-col bg-zinc-50">
         <header className="border-b border-zinc-200 bg-white">
-          <div className="mx-auto flex max-w-6xl items-center justify-between px-4 py-3 sm:px-6">
+          <div className="mx-auto flex max-w-[1440px] items-center justify-between px-4 py-3 sm:px-6">
             <Link href="/" className="text-base font-bold tracking-tight text-zinc-900">
               Clause<span className="text-indigo-600">Bill</span>
             </Link>
@@ -29,7 +29,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         </header>
         {children}
         <footer className="border-t border-zinc-200 bg-white">
-          <p className="mx-auto max-w-6xl px-4 py-4 text-xs text-zinc-400 sm:px-6">
+          <p className="mx-auto max-w-[1440px] px-4 py-4 text-xs text-zinc-400 sm:px-6">
             AI proposes · human approves · Stripe records. Hackathon demo running in a Stripe test sandbox — all
             customers, contracts and charges are simulated.
           </p>
