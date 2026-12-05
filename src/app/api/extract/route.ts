@@ -11,16 +11,14 @@ const MIN_TEXT_CHARS = 200; // below this we treat the PDF as scanned
 
 async function pdfText(buf: Buffer): Promise<string> {
   try {
-    const { PDFParse } = await import("pdf-parse");
-    const parser = new PDFParse({ data: new Uint8Array(buf) });
-    try {
-      const r = await parser.getText();
-      return r.text.replace(/-- \d+ of \d+ --/g, "").trim();
-    } finally {
-      await parser.destroy();
-    }
+    const { extractText, getDocumentProxy } = await import("unpdf");
+    // Copy: PDF.js takes ownership of the bytes, and we may still send them to vision.
+    const pdf = await getDocumentProxy(new Uint8Array(buf), { maxImageSize: 16_777_216 });
+    if (pdf.numPages > 50) return "";
+    const { text } = await extractText(pdf, { mergePages: true });
+    return text.trim();
   } catch (err) {
-    console.error("pdf-parse failed, using vision path:", err instanceof Error ? err.message : "unknown");
+    console.error("text-layer read failed, using vision path:", err instanceof Error ? err.message : "unknown");
     return "";
   }
 }
