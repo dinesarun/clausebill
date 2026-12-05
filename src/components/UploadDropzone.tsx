@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { saveContract } from "@/lib/contract-store";
 import type { ExtractResult } from "@/lib/terms";
+import { SAMPLES } from "@/lib/samples";
 
 export default function UploadDropzone() {
   const router = useRouter();
@@ -39,6 +40,19 @@ export default function UploadDropzone() {
       setError("Something went wrong uploading that file. Please try again.");
     } finally {
       setBusy(null);
+    }
+  }
+
+  async function trySample(file: string, title: string) {
+    if (busy) return;
+    setError(null);
+    try {
+      const res = await fetch(`/samples/${file}`);
+      if (!res.ok) throw new Error();
+      const blob = await res.blob();
+      await upload(new File([blob], `${title}.pdf`, { type: "application/pdf" }));
+    } catch {
+      setError("Couldn't load that sample. Please try again.");
     }
   }
 
@@ -96,6 +110,35 @@ export default function UploadDropzone() {
       {error && (
         <p className="mt-4 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">{error}</p>
       )}
+
+      <div className="mt-10 text-left">
+        <h2 className="text-sm font-semibold text-zinc-900">No contract handy? Try a sample</h2>
+        <p className="mt-1 text-xs text-zinc-500">Fictional contracts, each showing a different case. One click uploads it.</p>
+        <ul className="mt-3 divide-y divide-zinc-100 rounded-xl border border-zinc-200 bg-white">
+          {SAMPLES.map((x) => (
+            <li key={x.file} className="flex items-center justify-between gap-3 px-4 py-3">
+              <div className="min-w-0">
+                <p className="text-sm font-medium text-zinc-900">
+                  {x.title}{" "}
+                  <span className={`ml-1 rounded px-1.5 py-0.5 text-[10px] font-semibold uppercase ${x.kind === "Scanned" ? "bg-amber-100 text-amber-800" : "bg-zinc-100 text-zinc-600"}`}>{x.kind}</span>
+                </p>
+                <p className="mt-0.5 text-xs text-zinc-500">{x.shows}</p>
+              </div>
+              <div className="flex shrink-0 items-center gap-3">
+                <a href={`/samples/${x.file}`} target="_blank" rel="noreferrer" className="text-xs text-zinc-500 underline">PDF</a>
+                <button
+                  type="button"
+                  disabled={!!busy}
+                  onClick={() => void trySample(x.file, x.title)}
+                  className="rounded-md bg-indigo-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-indigo-500 disabled:opacity-50"
+                >
+                  Try it
+                </button>
+              </div>
+            </li>
+          ))}
+        </ul>
+      </div>
     </div>
   );
 }

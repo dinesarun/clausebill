@@ -54,7 +54,10 @@ export default async function Home({
           </Link>
         </div>
         {!signedIn && (
-          <p className="mt-3 text-xs text-zinc-400">Test mode: use card 4242 4242 4242 4242 (or the UK card 4000 0082 6000 0000), any future date, any CVC.</p>
+          <p className="mt-3 text-xs text-zinc-400">
+            Test mode — nothing is really charged: card 4242 4242 4242 4242 (or UK 4000 0082 6000 0000), any future date, any CVC.{" "}
+            <Link href="/samples" className="underline">No contract? We have samples.</Link>
+          </p>
         )}
       </div>
 

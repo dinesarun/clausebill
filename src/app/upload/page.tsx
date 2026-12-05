@@ -19,9 +19,13 @@ export default async function Upload() {
       ) : (
         <>
           <h1 className="text-2xl font-bold text-zinc-900">Sign up to upload a contract</h1>
-          <p className="mt-4 text-zinc-600">You need an active ClauseBill account first.</p>
+          <p className="mt-4 max-w-md text-zinc-600">
+            Sign-up runs in Stripe test mode — nothing is really charged (card 4242 4242 4242 4242, any future date, any CVC).
+            Sample contracts are ready for you once you&apos;re in.
+          </p>
           <div className="mt-8 flex gap-6">
             <Link href="/" className="text-indigo-600 underline">Go to sign up</Link>
+            <Link href="/samples" className="text-indigo-600 underline">See sample contracts</Link>
             <Link href="/done/sample" className="text-indigo-600 underline">View sample result</Link>
           </div>
         </>

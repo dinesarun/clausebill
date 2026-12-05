@@ -21,6 +21,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
               Clause<span className="text-indigo-600">Bill</span>
             </Link>
             <nav className="flex gap-5 text-sm text-zinc-600">
+              <Link href="/samples" className="hover:text-zinc-900">Try samples</Link>
               <Link href="/upload" className="hover:text-zinc-900">Upload</Link>
               <Link href="/done/sample" className="hover:text-zinc-900">Sample result</Link>
             </nav>
