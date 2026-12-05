@@ -1,62 +1,84 @@
 import type { ReactNode } from "react";
 
-/** Right-rail panel that narrates, in Stripe's own terms, what is happening in Stripe. */
-export function StripePanel({ title, subtitle, children, footer }: { title: string; subtitle?: string; children: ReactNode; footer?: ReactNode }) {
+/** Right-rail panel: what is happening in Stripe, in plain business language. */
+export function StripePanel({
+  eyebrow = "In Stripe",
+  title,
+  highlight,
+  highlightLabel,
+  children,
+  note,
+  technical,
+}: {
+  eyebrow?: string;
+  title: string;
+  highlight?: string | null;
+  highlightLabel?: string;
+  children: ReactNode;
+  note?: ReactNode;
+  technical?: ReactNode;
+}) {
   return (
-    <aside className="overflow-hidden rounded-xl border border-[#635bff]/30 bg-white shadow-sm">
-      <div className="bg-[#635bff] px-4 py-3 text-white">
-        <div className="flex items-center justify-between gap-2">
-          <p className="text-sm font-semibold tracking-tight">Stripe</p>
-          <span className="rounded bg-white/20 px-1.5 py-0.5 text-[10px] font-semibold tracking-wider uppercase">test mode</span>
-        </div>
-        <p className="mt-1 text-base leading-snug font-semibold">{title}</p>
-        {subtitle && <p className="mt-0.5 text-xs text-white/80">{subtitle}</p>}
+    <aside className="overflow-hidden rounded-xl border border-zinc-200 bg-white shadow-sm">
+      <div className="border-b border-zinc-100 px-5 pt-4 pb-3">
+        <p className="flex items-center gap-2 text-xs font-semibold tracking-wider text-[#635bff] uppercase">
+          <span className="inline-block h-2 w-2 rounded-full bg-[#635bff]" />
+          {eyebrow}
+          <span className="ml-auto rounded bg-zinc-100 px-1.5 py-0.5 text-[10px] font-medium tracking-normal text-zinc-500 normal-case">test mode</span>
+        </p>
+        <p className="mt-2 text-lg leading-snug font-semibold text-zinc-900">{title}</p>
       </div>
-      <div className="divide-y divide-zinc-100">{children}</div>
-      {footer && <div className="border-t border-zinc-100 bg-zinc-50 px-4 py-3 text-xs text-zinc-500">{footer}</div>}
+      {highlight && (
+        <div className="border-b border-zinc-100 bg-[#635bff]/5 px-5 py-3">
+          <p className="text-xs text-zinc-500">{highlightLabel}</p>
+          <p className="text-2xl font-bold text-zinc-900">{highlight}</p>
+        </div>
+      )}
+      <ul className="space-y-3 px-5 py-4">{children}</ul>
+      {note && <p className="border-t border-zinc-100 px-5 py-3 text-xs leading-relaxed text-zinc-600">{note}</p>}
+      {technical && (
+        <details className="group border-t border-zinc-100 px-5 py-2.5">
+          <summary className="cursor-pointer text-xs text-zinc-400 select-none hover:text-zinc-600">Technical details (for engineers)</summary>
+          <div className="mt-2 space-y-1.5">{technical}</div>
+        </details>
+      )}
     </aside>
   );
 }
 
-const STATUS: Record<string, string> = {
-  created: "bg-emerald-50 text-emerald-700",
-  reused: "bg-sky-50 text-sky-700",
-  replayed: "bg-amber-50 text-amber-700",
-  failed: "bg-red-50 text-red-700",
-  planned: "bg-zinc-100 text-zinc-500",
-  blocked: "bg-red-50 text-red-700",
+const ICON: Record<string, { mark: string; cls: string }> = {
+  done: { mark: "✓", cls: "bg-emerald-500 text-white" },
+  todo: { mark: "", cls: "border-2 border-zinc-300 bg-white" },
+  warn: { mark: "!", cls: "bg-red-500 text-white" },
+  info: { mark: "i", cls: "bg-zinc-200 text-zinc-600" },
 };
 
-export function StripeLine(p: {
-  method: string;
-  path: string;
-  what: string;
-  detail?: string;
-  clause?: string;
-  id?: string | null;
-  href?: string;
-  status?: string;
-  tone?: "normal" | "muted" | "blocked";
-}) {
-  const blocked = p.tone === "blocked";
+export function BizItem({ state, label, value, clause, href }: { state: "done" | "todo" | "warn" | "info"; label: string; value: string; clause?: string; href?: string }) {
+  const i = ICON[state];
   return (
-    <div className={`px-4 py-2.5 ${p.tone === "muted" ? "opacity-70" : ""} ${blocked ? "bg-red-50/50" : ""}`}>
-      <div className="flex items-center gap-1.5">
-        <span className={`rounded px-1 py-px font-mono text-[10px] font-bold ${p.method === "GET" ? "bg-sky-100 text-sky-700" : "bg-emerald-100 text-emerald-700"}`}>{p.method}</span>
-        <span className={`truncate font-mono text-[11px] text-zinc-700 ${blocked ? "line-through" : ""}`}>{p.path}</span>
-        {p.status && <span className={`ml-auto shrink-0 rounded px-1.5 py-px text-[10px] font-medium ${STATUS[p.status] ?? STATUS.planned}`}>{p.status}</span>}
+    <li className="flex gap-3">
+      <span className={`mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full text-[11px] font-bold ${i.cls}`}>{i.mark}</span>
+      <div className="min-w-0">
+        <p className={`text-[11px] font-semibold tracking-wide uppercase ${state === "warn" ? "text-red-600" : "text-zinc-400"}`}>{label}</p>
+        <p className={`text-sm leading-snug ${state === "warn" ? "text-red-700" : "text-zinc-900"}`}>
+          {value}
+          {clause && <span className="ml-1.5 rounded bg-zinc-100 px-1 py-px font-mono text-[10px] text-zinc-500">§ {clause}</span>}
+        </p>
+        {href && (
+          <a href={href} target="_blank" rel="noreferrer" className="text-xs text-[#635bff] hover:underline">View in Stripe →</a>
+        )}
       </div>
-      <p className={`mt-1 text-xs leading-snug text-zinc-900 ${blocked ? "line-through decoration-red-400" : ""}`}>
-        {p.what}
-        {p.clause && <span className="ml-1 font-mono text-[10px] text-[#635bff]">§ {p.clause}</span>}
-      </p>
-      {p.detail && <p className="mt-0.5 text-[11px] leading-snug text-zinc-500">{p.detail}</p>}
-      {p.id &&
-        (p.href ? (
-          <a href={p.href} target="_blank" rel="noreferrer" className="mt-0.5 block truncate font-mono text-[10px] text-[#635bff] underline">{p.id}</a>
-        ) : (
-          <p className="mt-0.5 truncate font-mono text-[10px] text-zinc-500">{p.id}</p>
-        ))}
-    </div>
+    </li>
+  );
+}
+
+/** One compact technical line (inside the collapsed "Technical details"). */
+export function TechLine({ method, path, text, status }: { method: string; path: string; text?: string; status?: string }) {
+  return (
+    <p className="font-mono text-[10px] leading-snug text-zinc-500">
+      <span className="font-bold text-zinc-600">{method}</span> {path}
+      {status && <span className="text-zinc-400"> · {status}</span>}
+      {text && <span className="block font-sans text-[10px] text-zinc-400">{text}</span>}
+    </p>
   );
 }

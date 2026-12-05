@@ -117,3 +117,9 @@ export function reviewIssues(terms: Term[]): ReviewIssue[] {
   if (recurring.length === 0) issues.push({ index: null, message: "Nothing recurring to bill: add at least one flat or usage fee with an amount." });
   return issues;
 }
+
+/** The payment-terms term (e.g. Net 15) — not any other "N days" term such as a notice period. */
+export function paymentTerm(terms: Term[]): Term | undefined {
+  const days = terms.filter((t) => t.type === "term" && t.unit === "days" && t.amount != null && t.amount > 0 && t.amount <= 365);
+  return days.find((t) => /payment|payable|net\s*\d|invoice|due/i.test(`${t.name} ${t.quote}`) && !/notice|terminat|cancel/i.test(t.name));
+}

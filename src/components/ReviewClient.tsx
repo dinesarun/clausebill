@@ -4,8 +4,8 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { loadContract } from "@/lib/contract-store";
-import { stripePlan } from "@/lib/stripe-plan";
-import { StripePanel, StripeLine } from "@/components/StripePanel";
+import { businessPlan, stripePlan } from "@/lib/stripe-plan";
+import { BizItem, StripePanel, TechLine } from "@/components/StripePanel";
 import { blankTerm, reviewIssues, TERM_TYPES, type ExtractResult, type Term } from "@/lib/terms";
 
 type Customer = ExtractResult["customer"];
@@ -118,6 +118,7 @@ export default function ReviewClient({ id }: { id: string }) {
     edited(i, f) ? <span className="ml-1 text-[10px] font-semibold text-indigo-600 uppercase">edited</span> : null;
 
   const plan = stripePlan(terms, customer);
+  const biz = businessPlan(terms, customer);
   return (
     <main className="mx-auto w-full max-w-[1440px] flex-1 px-4 py-8 sm:px-6">
      <div className="xl:grid xl:grid-cols-[minmax(0,1fr)_minmax(300px,22%)] xl:gap-6">
@@ -368,12 +369,16 @@ export default function ReviewClient({ id }: { id: string }) {
      <div className="mt-8 xl:mt-0">
       <div className="xl:sticky xl:top-4 xl:max-h-[calc(100vh-2rem)] xl:overflow-auto">
         <StripePanel
-          title="Stripe plan — nothing sent yet"
-          subtitle={`Approve makes exactly these ${plan.length} API calls. It updates as you edit.`}
-          footer={<>Every call carries an idempotency key <code className="font-mono">dkp-{contract.id.slice(0, 8)}…-object</code>, so a retry or double-click never creates anything twice.{issues.length > 0 && <span className="mt-1 block text-red-600">Struck-through lines would bill wrongly — Approve is blocked until they&apos;re fixed.</span>}</>}
+          title="What Stripe will set up when you approve"
+          highlight={biz.firstInvoice ? `≈ ${biz.firstInvoice}` : null}
+          highlightLabel={`First regular invoice${biz.startsOn ? ` · ${biz.startsOn}` : ""}`}
+          note={issues.length > 0
+            ? <span className="text-red-700">Fix the items marked <strong>!</strong> before approving — Stripe would bill them wrongly.</span>
+            : <>Nothing has been sent to Stripe yet. It updates as you edit, and approving twice never creates duplicates.</>}
+          technical={plan.map((l, k) => <TechLine key={k} method={l.method} path={l.path} text={l.what} status={l.tone === "blocked" ? "blocked" : undefined} />)}
         >
-          {plan.map((l, k) => (
-            <StripeLine key={k} method={l.method} path={l.path} what={l.what} detail={l.detail} clause={l.clause} tone={l.tone} status={l.tone === "blocked" ? "blocked" : "planned"} />
+          {biz.rows.map((r, k) => (
+            <BizItem key={k} state={r.state === "warn" ? "warn" : r.label.startsWith("Noted") ? "info" : "todo"} label={r.label} value={r.value} clause={r.clause} />
           ))}
         </StripePanel>
       </div>

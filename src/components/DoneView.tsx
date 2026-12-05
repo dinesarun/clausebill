@@ -1,6 +1,6 @@
 import Link from "next/link";
 import type { ApproveResult, StripeCall } from "@/lib/approve-types";
-import { StripePanel, StripeLine } from "./StripePanel";
+import { BizItem, StripePanel, TechLine } from "./StripePanel";
 
 const fmt = (minor: number, cur: string) =>
   new Intl.NumberFormat("en-US", { style: "currency", currency: cur.toUpperCase() }).format(minor / 100);
@@ -25,9 +25,13 @@ function logOf(r: ApproveResult): StripeCall[] {
 
 export default function DoneView({ r, sample = false }: { r: ApproveResult; sample?: boolean }) {
   const log = logOf(r);
-  const urlById = new Map(r.objects.map((o) => [o.id, o.url]));
   const totalMs = log.reduce((m, c) => Math.max(m, c.ms), 0);
   const inv = r.invoice_preview;
+  const dueDays = Number(/(\d+)d$/.exec(log.find((c) => c.path === "/v1/subscriptions")?.what ?? "")?.[1] ?? 0) || null;
+  const charges = r.applied.filter((a) => /Subscription item|Metered|One-time/.test(a.how)).map((a) => `${a.name} (${a.detail.split(",")[0]})`);
+  const coupon = r.applied.find((a) => a.how === "Coupon");
+  const rises = r.applied.filter((a) => /Schedule phase|step-up/i.test(a.how));
+  const notes = r.applied.filter((a) => /metadata/i.test(a.how) && !/step-up/i.test(a.how)).map((a) => a.name);
   const counts = r.objects.reduce<Record<string, number>>((a, o) => ((a[o.kind] = (a[o.kind] ?? 0) + 1), a), {});
   return (
     <main className="mx-auto w-full max-w-[1440px] flex-1 px-4 py-8 sm:px-6">
@@ -161,23 +165,20 @@ export default function DoneView({ r, sample = false }: { r: ApproveResult; samp
      <div className="mt-8 xl:mt-0">
       <div className="xl:sticky xl:top-4 xl:max-h-[calc(100vh-2rem)] xl:overflow-auto">
         <StripePanel
-          title="Stripe API log"
-          subtitle={`${log.length} calls${totalMs ? ` in ${(totalMs / 1000).toFixed(1)}s` : ""} · all from reviewed terms`}
-          footer={<>Every create call carried an idempotency key (<code className="font-mono">dkp-{r.contract_id.slice(0, 8)}…</code>). Approving the same contract again replays these objects instead of creating new ones. The $29 is one <code className="font-mono">contract_activated</code> meter event, identifier = contract id.</>}
+          eyebrow="Done in Stripe"
+          title={totalMs ? `Billing set up in ${(totalMs / 1000).toFixed(1)} seconds` : "Billing set up"}
+          highlight={inv ? fmt(inv.total, inv.currency) : null}
+          highlightLabel={`First regular invoice${inv?.period_end ? ` · ${new Date(inv.period_end * 1000).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" })}` : ""}${dueDays ? ` · due in ${dueDays} days` : ""}`}
+          note={<>Safe to retry — approving this contract again won&apos;t create duplicates. Every item in Stripe is tagged with the contract clause it came from.</>}
+          technical={log.map((c, k) => <TechLine key={k} method={c.method} path={c.path} text={`${c.what}${c.id ? ` — ${c.id}` : ""}`} status={c.status} />)}
         >
-          {log.map((c, k) => (
-            <StripeLine
-              key={k}
-              method={c.method}
-              path={c.path}
-              what={c.what}
-              clause={c.clause}
-              id={c.id}
-              href={c.id ? urlById.get(c.id) : undefined}
-              status={c.status}
-              detail={c.idempotency_key ? `Idempotency-Key: ${c.idempotency_key.replace(r.contract_id, r.contract_id.slice(0, 8) + "…")}` : undefined}
-            />
-          ))}
+          <BizItem state="done" label="Customer created" value={r.customer.name.replace(/^DKP-/, "")} href={r.customer.url} />
+          {charges.length > 0 && <BizItem state="done" label="Charges set up" value={charges.join(" · ")} />}
+          {coupon && <BizItem state="done" label="Discount applied" value={coupon.detail} clause={coupon.clause_ref} />}
+          {rises.map((a, k) => <BizItem key={k} state="done" label="Price rise scheduled" value={a.detail.replace(/ \(schedule .*\)$/, "")} clause={a.clause_ref} />)}
+          {notes.length > 0 && <BizItem state="info" label="Kept as notes for your team" value={notes.join(" · ")} />}
+          <BizItem state="done" label="Subscription live" value={`Invoices emailed${dueDays ? `, due in ${dueDays} days` : ""}`} href={r.subscription.url} />
+          <BizItem state={r.meter_event.ok ? "done" : "warn"} label="ClauseBill fee" value={r.meter_event.ok ? "You were charged $29 for this contract" : "Activation fee not recorded yet"} />
         </StripePanel>
       </div>
      </div>

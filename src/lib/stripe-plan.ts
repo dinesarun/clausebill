@@ -1,5 +1,5 @@
 // Shared (browser + server): what Stripe will receive for a set of reviewed terms.
-import { reviewIssues, stepUpIndexes, type Extraction, type Term } from "./terms";
+import { paymentTerm, reviewIssues, stepUpIndexes, type Extraction, type Term } from "./terms";
 
 export type PlanLine = {
   method: "POST" | "GET";
@@ -55,7 +55,7 @@ export function stripePlan(terms: Term[], customer: Extraction["customer"]): Pla
     if (m) L.push({ method: "POST", path: "/v1/coupons", what: `Coupon ${t.amount}% off`, detail: `duration=repeating · duration_in_months=${m} · applies_to the fee it names`, clause: t.clause_ref });
   });
 
-  const net = terms.find((t) => t.type === "term" && t.unit === "days" && t.amount && t.amount > 0 && t.amount <= 365);
+  const net = paymentTerm(terms);
   const metaTerms = terms.filter((t) => ["minimum", "term"].includes(t.type) || (t.type === "discount" && !couponMonths(t)));
   L.push({
     method: "POST",
@@ -70,4 +70,68 @@ export function stripePlan(terms: Term[], customer: Extraction["customer"]): Pla
   L.push({ method: "POST", path: "/v1/invoices/create_preview", what: "Upcoming invoice preview", detail: "each line joined back to its clause", tone: "muted" });
   L.push({ method: "POST", path: "/v1/billing/meter_events", what: "contract_activated · value 1", detail: "on YOUR customer → $29 · identifier = contract id", tone: "muted" });
   return L;
+}
+
+// ---------- Business-language summary (for the Stripe panel) ----------
+
+export type BizRow = { label: string; value: string; clause?: string; state: "todo" | "warn" };
+export type BizPlan = { rows: BizRow[]; firstInvoice: string | null; startsOn: string | null };
+
+const fmtMoney = (amount: number, cur: string) =>
+  new Intl.NumberFormat("en-US", { style: "currency", currency: (cur || "usd").toUpperCase(), maximumFractionDigits: amount < 1 ? 4 : 2 }).format(amount);
+const fmtDate = (d: string | null) => {
+  if (!d || !/^\d{4}-\d{2}-\d{2}$/.test(d)) return null;
+  return new Date(d + "T00:00:00Z").toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
+};
+const per = (c: string | null) => (c === "year" ? "year" : c === "quarter" ? "quarter" : "month");
+
+export function businessPlan(terms: Term[], customer: Extraction["customer"]): BizPlan {
+  const rows: BizRow[] = [];
+  const issues = reviewIssues(terms);
+  const blocked = new Set(issues.flatMap((x) => (x.index != null ? [x.index] : [])));
+  const steps = stepUpIndexes(terms);
+  const cur = (terms.find((t) => ["flat", "usage", "one_time"].includes(t.type) && t.currency)?.currency || "usd").toLowerCase();
+
+  rows.push({ label: "Customer", value: `${customer.name || "—"}${customer.country ? ` (${customer.country})` : ""}`, state: "todo" });
+
+  let firstFlat = 0;
+  let startsOn: string | null = null;
+  terms.forEach((t, i) => {
+    if (!["flat", "usage", "one_time"].includes(t.type) || !t.amount || t.amount <= 0) return;
+    if (blocked.has(i)) {
+      rows.push({ label: "Won't send", value: `${t.name} — needs a fix first`, clause: t.clause_ref, state: "warn" });
+      return;
+    }
+    if (t.type === "flat" && steps.has(i)) {
+      rows.push({ label: "Price rise", value: `${fmtMoney(t.amount, cur)}/${per(t.cadence)} from ${fmtDate(t.start_date) ?? t.start_date} — scheduled automatically`, clause: t.clause_ref, state: "todo" });
+    } else if (t.type === "flat") {
+      firstFlat += t.amount;
+      startsOn = startsOn ?? fmtDate(t.start_date);
+      rows.push({ label: "Charge", value: `${fmtMoney(t.amount, cur)} per ${per(t.cadence)} — ${t.name}`, clause: t.clause_ref, state: "todo" });
+    } else if (t.type === "usage") {
+      rows.push({ label: "Usage charge", value: `${fmtMoney(t.amount, cur)} per ${t.unit || "unit"}, billed on actual usage`, clause: t.clause_ref, state: "todo" });
+    } else {
+      rows.push({ label: "One-off charge", value: `${fmtMoney(t.amount, cur)} on the first invoice — ${t.name}`, clause: t.clause_ref, state: "todo" });
+    }
+  });
+
+  let discountPct = 0;
+  terms.forEach((t) => {
+    const m = couponMonths(t);
+    if (m) {
+      discountPct = t.amount ?? 0;
+      rows.push({ label: "Discount", value: `${t.amount}% off for the first ${m} months`, clause: t.clause_ref, state: "todo" });
+    } else if (t.type === "discount" && t.amount) {
+      rows.push({ label: "Noted, not applied", value: `${t.name} — conditional, kept as a note for your team`, clause: t.clause_ref, state: "todo" });
+    }
+  });
+
+  const net = paymentTerm(terms);
+  rows.push({ label: "Invoicing", value: `Invoice emailed, due in ${net?.amount ? Math.round(net.amount) : 30} days`, clause: net?.clause_ref, state: "todo" });
+  const minimum = terms.find((t) => t.type === "minimum" && t.amount);
+  if (minimum) rows.push({ label: "Noted, not applied", value: `Minimum ${fmtMoney(minimum.amount!, cur)}/${per(minimum.cadence)} — kept as a note`, clause: minimum.clause_ref, state: "todo" });
+  for (const x of issues.filter((x) => x.index == null)) rows.push({ label: "Won't send", value: x.message, state: "warn" });
+
+  const firstInvoice = firstFlat > 0 ? fmtMoney(firstFlat * (1 - discountPct / 100), cur) : null;
+  return { rows, firstInvoice, startsOn };
 }

@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { getAccountSummary, getActiveCustomerId } from "@/lib/session";
 import UploadDropzone from "@/components/UploadDropzone";
-import { StripePanel, StripeLine } from "@/components/StripePanel";
+import { BizItem, StripePanel, TechLine } from "@/components/StripePanel";
 
 export default async function Upload() {
   const customerId = await getActiveCustomerId();
@@ -38,38 +38,18 @@ export default async function Upload() {
         <div className="mt-10 xl:mt-0">
           <div className="xl:sticky xl:top-4">
             <StripePanel
-              title="Stripe right now"
-              subtitle="Your ClauseBill account, as Stripe sees it."
-              footer={<>Uploading and AI extraction make <strong>no Stripe calls</strong>. Stripe is only written to when you click Approve — and only with the terms you approved.</>}
+              eyebrow="Your Stripe account"
+              title="You're set up to bill contracts"
+              note={<>Reading the contract happens here in ClauseBill. <strong>Nothing is sent to Stripe until you approve</strong> — and only the terms you approved.</>}
+              technical={<>
+                <TechLine method="GET" path={`/v1/customers/${customerId}`} text="metadata.clausebill_active = true" />
+                <TechLine method="EVENT" path="checkout.session.completed" text={acct?.activationEvent ?? "signature-verified webhook"} />
+                <TechLine method="GET" path={`/v1/subscriptions/${acct?.subscriptionId ?? ":id"}`} text="metered price on meter contract_activated" />
+              </>}
             >
-              <StripeLine
-                method="GET"
-                path="/v1/customers/:id"
-                what={`You: ${acct?.customerName ?? "your customer"}`}
-                detail="metadata.clausebill_active = true"
-                id={customerId}
-                href={acct ? `${acct.dashboard}/customers/${customerId}` : undefined}
-                status="reused"
-              />
-              <StripeLine
-                method="POST"
-                path="webhook · checkout.session.completed"
-                what="Signature verified → account activated"
-                detail="Access comes from this signed event, not from the Checkout redirect."
-                id={acct?.activationEvent}
-                href={acct?.activationEvent ? `${acct.dashboard}/events/${acct.activationEvent}` : undefined}
-                status="created"
-              />
-              <StripeLine
-                method="GET"
-                path="/v1/subscriptions/:id"
-                what="Your plan: $29 per contract activated"
-                detail="Metered price on meter contract_activated (sum), billed monthly"
-                id={acct?.subscriptionId}
-                href={acct?.subscriptionId ? `${acct.dashboard}/subscriptions/${acct.subscriptionId}` : undefined}
-                status="reused"
-              />
-              <StripeLine method="POST" path="/v1/billing/meter_events" what="Next: contract_activated · value 1" detail="Sent once when you approve a contract (identifier = contract id)." status="planned" tone="muted" />
+              <BizItem state="done" label="Payment confirmed" value="Confirmed by Stripe itself, not just the checkout page" href={acct?.activationEvent ? `${acct.dashboard}/events/${acct.activationEvent}` : undefined} />
+              <BizItem state="done" label="Your plan" value="$29 per contract you activate — billed monthly" href={acct?.subscriptionId ? `${acct.dashboard}/subscriptions/${acct.subscriptionId}` : undefined} />
+              <BizItem state="todo" label="Next" value="Upload a contract and review its terms" />
             </StripePanel>
           </div>
         </div>

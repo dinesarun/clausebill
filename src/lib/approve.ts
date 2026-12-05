@@ -2,7 +2,7 @@ import "server-only";
 import Stripe from "stripe";
 import { stripe, APP_TAG, dashBase } from "./stripe";
 import { ACTIVATION_EVENT } from "./billing";
-import { reviewIssues, stepUpIndexes, type Extraction, type Term } from "./terms";
+import { paymentTerm, reviewIssues, stepUpIndexes, type Extraction, type Term } from "./terms";
 import { couponMonths } from "./stripe-plan";
 import type { ApproveResult, AppliedTerm, CreatedObject, PreviewLine, StripeCall } from "./approve-types";
 
@@ -210,7 +210,7 @@ export async function approveContract(input: {
   stepUps.forEach((v, i) => (subMeta[`step_up_${i + 1}`] = cut(v)));
 
   // Payment terms (e.g. Net 15) → send_invoice with days_until_due.
-  const net = terms.find((t) => t.type === "term" && t.unit === "days" && t.amount && t.amount > 0 && t.amount <= 365);
+  const net = paymentTerm(terms);
   const daysUntilDue = net?.amount ? Math.round(net.amount) : 30;
 
   // Anchor the first full invoice on the contract start date when Stripe allows it (within one period).
