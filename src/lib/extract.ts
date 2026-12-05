@@ -71,7 +71,10 @@ export async function extractTerms(input: ExtractInput): Promise<Extraction | nu
   return checked.success ? checked.data : null;
 }
 
-const norm = (s: string) => s.replace(/[‘’]/g, "'").replace(/[“”]/g, '"').replace(/\s+/g, " ").trim().toLowerCase();
+// Compare with ALL whitespace removed: PDF text layers often drop or double the spaces between a clause
+// number and its text ("4.1Seller…"), which would otherwise fail a correct quote.
+const norm = (s: string) =>
+  s.replace(/[‘’]/g, "'").replace(/[“”]/g, '"').replace(/[–—]/g, "-").replace(/\s+/g, "").toLowerCase();
 
 /** Text path only: a quote we can't find verbatim in the contract is downgraded to low confidence. */
 export function verifyQuotes(ex: Extraction, text: string): Extraction {
