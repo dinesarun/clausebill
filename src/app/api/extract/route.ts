@@ -9,7 +9,10 @@ export const maxDuration = 120;
 const MAX_BYTES = 4 * 1024 * 1024; // under Vercel's 4.5 MB body limit
 const MIN_TEXT_CHARS = 200; // below this we treat the PDF as scanned
 
+let lastTextError: string | null = null;
+
 async function pdfText(buf: Buffer): Promise<string> {
+  lastTextError = null;
   try {
     const { extractText, getDocumentProxy } = await import("unpdf");
     // Copy: PDF.js takes ownership of the bytes, and we may still send them to vision.
@@ -18,7 +21,8 @@ async function pdfText(buf: Buffer): Promise<string> {
     const { text } = await extractText(pdf, { mergePages: true });
     return text.trim();
   } catch (err) {
-    console.error("text-layer read failed, using vision path:", err instanceof Error ? err.message : "unknown");
+    lastTextError = err instanceof Error ? err.message.slice(0, 200) : "unknown";
+    console.error("text-layer read failed, using vision path:", lastTextError);
     return "";
   }
 }
@@ -67,6 +71,7 @@ export async function POST(req: NextRequest) {
     if (path === "text") ex = verifyQuotes(ex, text);
     return NextResponse.json<ExtractResult>({
       id, filename, path, status: "ok", customer: ex.customer, terms: ex.terms, elapsed_ms: Date.now() - started,
+      text_chars: text.length, text_error: lastTextError,
     });
   } catch (err) {
     console.error("extraction failed:", err instanceof Error ? err.message : "unknown");

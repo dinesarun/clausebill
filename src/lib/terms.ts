@@ -39,6 +39,8 @@ export type ExtractResult = {
   customer: Extraction["customer"];
   terms: Term[];
   elapsed_ms: number;
+  text_chars?: number;
+  text_error?: string | null;
 };
 
 export function blankTerm(): Term {
