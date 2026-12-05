@@ -240,6 +240,11 @@ export default function ReviewClient({ id }: { id: string }) {
                     />
                   </label>
                 </div>
+                {active && t.quote && (
+                  <blockquote className="mt-3 border-l-4 border-indigo-300 bg-indigo-50/50 py-2 pr-2 pl-3 font-serif text-sm leading-relaxed text-zinc-800 lg:hidden">
+                    <span className="mr-1 font-mono text-xs text-indigo-700 not-italic">§ {t.clause_ref}</span>“{t.quote}”
+                  </blockquote>
+                )}
               </div>
             );
           })}
