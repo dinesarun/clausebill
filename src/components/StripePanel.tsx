@@ -62,7 +62,7 @@ export function BizItem({ state, label, value, clause, href }: { state: "done" |
         <p className={`text-[11px] font-semibold tracking-wide uppercase ${state === "warn" ? "text-red-600" : "text-zinc-400"}`}>{label}</p>
         <p className={`text-sm leading-snug ${state === "warn" ? "text-red-700" : "text-zinc-900"}`}>
           {value}
-          {clause && <span className="ml-1.5 rounded bg-zinc-100 px-1 py-px font-mono text-[10px] text-zinc-500">§ {clause}</span>}
+          {clause && <span className="ml-1.5 inline-block rounded bg-zinc-100 px-1 py-px font-mono text-[10px] whitespace-nowrap text-zinc-500">§ {clause}</span>}
         </p>
         {href && (
           <a href={href} target="_blank" rel="noreferrer" className="text-xs text-[#635bff] hover:underline">View in Stripe →</a>
