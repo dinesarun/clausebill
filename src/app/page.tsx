@@ -1,9 +1,26 @@
 import Link from "next/link";
 
-export default function Home() {
+const NOTICES: Record<string, string> = {
+  canceled: "Checkout canceled — no charge was made.",
+  checkout: "We couldn't start checkout. Please try again.",
+  activation: "We couldn't confirm your payment yet. Please try again.",
+};
+
+export default async function Home({
+  searchParams,
+}: {
+  searchParams: Promise<{ error?: string; canceled?: string }>;
+}) {
+  const sp = await searchParams;
+  const notice = sp.canceled ? NOTICES.canceled : sp.error ? NOTICES[sp.error] : undefined;
   return (
     <main className="flex flex-1 flex-col items-center justify-center px-6 py-16">
       <div className="w-full max-w-2xl text-center">
+        {notice && (
+          <p className="mb-8 rounded-lg border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-800">
+            {notice}
+          </p>
+        )}
         <p className="mb-6 text-sm font-semibold tracking-widest text-indigo-600 uppercase">
           ClauseBill
         </p>
